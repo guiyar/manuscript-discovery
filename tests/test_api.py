@@ -1,5 +1,6 @@
 import shutil
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -147,12 +148,12 @@ def preview(client, **params):
 
 
 @pytest.mark.skipif(not HAS_TYPST, reason="typst not installed")
-def test_preview_returns_cacheable_low_resolution_pngs(client):
+def test_preview_returns_low_resolution_pngs(client):
     info = preview(client).json()
-    assert info["pages"] >= 1 and info["complete"] is True and len(info["key"]) == 32
+    assert info["pages"] >= 1 and info["complete"] is True and len(info["key"]) == 64
     r = client.get(f"/api/preview/{info['key']}/1.png")
     assert r.status_code == 200 and r.content.startswith(PNG)
-    assert "immutable" in r.headers["cache-control"]
+    assert r.headers["cache-control"] == "no-store"
     width = int.from_bytes(r.content[16:20], "big")
     assert width < 1000, (
         "preview must be screen resolution, not print resolution (A4 at 300 ppi is 2480 px)"
@@ -196,7 +197,7 @@ def test_preview_errors_are_the_same_clear_ones(client):
     assert "has 4 verses, not 9" in preview(client, v2=9).json()["detail"]
     assert preview(client, translation="nope").status_code == 404
     assert (
-        client.get("/api/preview/" + "0" * 32 + "/1.png").status_code == 404
+        client.get("/api/preview/" + "0" * 64 + "/1.png").status_code == 404
     )  # expired / unknown
     assert client.get("/api/preview/not-a-key/1.png").status_code == 422
 
@@ -245,3 +246,56 @@ def test_search_offset_boundary(client):
     first = client.get("/api/translations", params={"limit": 1, "offset": 0}).json()
     second = client.get("/api/translations", params={"limit": 1, "offset": 1}).json()
     assert first and second and first != second
+
+
+def test_preview_keys_are_session_bound_and_responses_are_not_cached(
+    db_path, monkeypatch
+):
+    import manuscript_discovery.app as app_module
+
+    calls = []
+
+    async def fake_png(*args, **kwargs):
+        calls.append(1)
+        return [PNG]
+
+    monkeypatch.setattr(app_module, "render_png", fake_png)
+    app = create_app(Settings(db_path=db_path))
+    with TestClient(app) as first:
+        response = preview(first, title="Private title")
+        assert response.headers["cache-control"] == "no-store"
+        key = response.json()["key"]
+        assert preview(first, title="Private title").json()["key"] == key
+        assert len(calls) == 1
+        page = first.get(f"/api/preview/{key}/1.png")
+        assert page.content == PNG
+        assert page.headers["cache-control"] == "no-store"
+        assert "HttpOnly" in response.headers["set-cookie"]
+        # Use a separate cookie jar in the same client/event loop to share the cache.
+        cookies = first.cookies
+        first.cookies = httpx.Cookies()
+        assert first.get(f"/api/preview/{key}/1.png").status_code == 404
+        other_key = preview(first, title="Private title").json()["key"]
+        assert other_key != key
+        assert len(calls) == 1  # still share the underlying render
+        assert first.get(f"/api/preview/{key}/1.png").status_code == 404
+        assert first.get(f"/api/preview/{other_key}/1.png").content == PNG
+        first.cookies = cookies
+        assert first.get(f"/api/preview/{key}/1.png").content == PNG
+
+
+def test_preview_cookie_is_secure_over_https(db_path, monkeypatch):
+    import manuscript_discovery.app as app_module
+
+    async def fake_png(*args, **kwargs):
+        return [PNG]
+
+    monkeypatch.setattr(app_module, "render_png", fake_png)
+    app = create_app(Settings(db_path=db_path))
+    with TestClient(app, base_url="https://testserver") as c:
+        response = preview(c)
+        cookie = response.headers["set-cookie"]
+        assert "Secure" in cookie and "HttpOnly" in cookie
+        assert "SameSite=strict" in cookie
+        key = response.json()["key"]
+        assert c.get(f"/api/preview/{key}/1.png").status_code == 200

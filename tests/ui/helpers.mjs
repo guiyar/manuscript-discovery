@@ -1,6 +1,6 @@
 // Shared helpers: open the real page in jsdom against a real server, and wait on conditions
 // rather than fixed sleeps.
-import { JSDOM } from "jsdom";
+import { CookieJar, JSDOM } from "jsdom";
 
 export const BASE = process.env.UI_BASE_URL;
 export const BASE_NO_KJV = process.env.UI_BASE_URL_NO_KJV;
@@ -42,16 +42,30 @@ function nodeSignal(signal) {
 
 /** Open the page. `window.__previews` counts /api/preview requests; `__lastPreview` is the latest URL. */
 export async function open(query = "", base = BASE) {
+  const cookies = new CookieJar();
   const dom = await JSDOM.fromURL(new URL(query, base).href, {
+    cookieJar: cookies,
     runScripts: "dangerously",
     pretendToBeVisual: true,
     beforeParse(w) {
       w.__previews = 0;
       w.__lastPreview = "";
-      w.fetch = (u, o = {}) => {
+      w.fetch = async (u, o = {}) => {
         const url = String(u);
         if (url.startsWith("/api/preview?")) { w.__previews++; w.__lastPreview = url; }
-        return fetch(new URL(url, w.location.href), { ...o, signal: nodeSignal(o.signal) });
+        const target = new URL(url, w.location.href);
+        // Node fetch has no browser cookie jar, so bridge same-origin cookies too.
+        const sameOrigin = target.origin === w.location.origin && o.credentials !== "omit";
+        const headers = new Headers(o.headers);
+        if (sameOrigin) {
+          const cookie = cookies.getCookieStringSync(target.href);
+          if (cookie) headers.set("Cookie", cookie);
+        }
+        const res = await fetch(target, { ...o, headers, signal: nodeSignal(o.signal) });
+        if (sameOrigin) {
+          for (const cookie of res.headers.getSetCookie()) cookies.setCookieSync(cookie, target.href);
+        }
+        return res;
       };
     },
   });

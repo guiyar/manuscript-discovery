@@ -284,6 +284,10 @@ print-quality output). To keep that cheap:
     earlier settings avoids another render. Concurrent misses for an identical
     preview share one compiler task; it is cancelled only when the last waiter
     leaves. Each waiter still occupies a document admission slot;
+- page URLs are signed for an anonymous session cookie. They cannot be used
+    without that cookie, and the browser must accept cookies to show previews.
+    The render cache is still shared across sessions, but HTTP responses use
+    `Cache-Control: no-store`. A restart invalidates existing page URLs;
 - layout is cut off after about six pages' worth of text, so cost does not grow
     with the selection;
 - the server starts no render for a client that has already left, and kills one

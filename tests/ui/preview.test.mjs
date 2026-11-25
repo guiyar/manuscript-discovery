@@ -11,10 +11,11 @@ test("the preview is a real, screen-resolution PNG and follows changes without a
 
   await t.test("the page image is served as a low-resolution PNG, not a print-quality one", async () => {
     const src = previewImages(w)[0].getAttribute("src");
-    assert.match(src, /^\/api\/preview\/[0-9a-f]{32}\/1\.png$/);
-    const res = await fetch(new URL(src, BASE));
+    assert.match(src, /^\/api\/preview\/[0-9a-f]{64}\/1\.png$/);
+    const res = await w.fetch(src);
+    assert.equal((await fetch(new URL(src, BASE))).status, 404);
     assert.equal(res.status, 200);
-    assert.match(res.headers.get("cache-control"), /immutable/);
+    assert.equal(res.headers.get("cache-control"), "no-store");
     const png = Buffer.from(await res.arrayBuffer());
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.ok(png.readUInt32BE(16) < 1000, `A4 at print resolution would be 2480 px wide, got ${png.readUInt32BE(16)}`);

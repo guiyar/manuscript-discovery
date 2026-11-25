@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
+import hmac
 import json
 import logging
+import re
+import secrets
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -29,7 +31,9 @@ from .typeset import Aborted, Busy, Gate, TypesetError, render_pdf, render_png
 
 log = logging.getLogger(__name__)
 TranslationId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]{1,64}$")]
-PreviewKey = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+PreviewKey = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+_PREVIEW_COOKIE = "md_preview_session"
+_SESSION_PATTERN = re.compile(r"[0-9a-f]{32}")
 
 
 class Static(StaticFiles):
@@ -119,7 +123,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         getsizeof=lambda p: sum(map(len, p.pages)) or 1,
     )
 
+    # The content cache stays shared; a separate signature binds page URLs to
+    # the requesting browser session without storing a per-session cache.
+    preview_secret = secrets.token_bytes(32)
     in_flight: dict[str, InFlightPreview] = {}
+
+    def preview_signature(key: str, session: str) -> str:
+        return hmac.new(
+            preview_secret, f"page:{key}:{session}".encode(), "sha256"
+        ).hexdigest()[:32]
+
+    def preview_session(http: HttpRequest) -> str | None:
+        value = http.cookies.get(_PREVIEW_COOKIE, "")
+        return value if _SESSION_PATTERN.fullmatch(value) else None
 
     async def compile_preview(key: str, data: dict, complete: bool) -> Preview:
         started = time.perf_counter()
@@ -299,12 +315,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(e.status, e.message) from None
             doc = doc.truncated(doc.preview_chars(settings.preview_pages))
             data = doc.typst_data()
-            key = hashlib.sha256(
-                json.dumps(
+            key = hmac.new(
+                preview_secret,
+                b"content:"
+                + json.dumps(
                     [data, doc.complete, settings.preview_ppi, settings.preview_pages],
                     sort_keys=True,
                     ensure_ascii=False,
-                ).encode()
+                ).encode(),
+                "sha256",
             ).hexdigest()[:32]
             hit = previews.get(key)
             if hit is None:
@@ -315,20 +334,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     return Response(status_code=499)
                 except TypesetError as e:
                     raise HTTPException(500, str(e)) from None
-            return {"key": key, "pages": len(hit.pages), "complete": hit.complete}
+            session = preview_session(http)
+            new_session = session is None
+            if session is None:
+                session = secrets.token_hex(16)
+            public_key = key + preview_signature(key, session)
+            response = JSONResponse(
+                {
+                    "key": public_key,
+                    "pages": len(hit.pages),
+                    "complete": hit.complete,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+            if new_session:
+                response.set_cookie(
+                    _PREVIEW_COOKIE,
+                    session,
+                    path="/api/preview",
+                    httponly=True,
+                    secure=http.url.scheme == "https",
+                    samesite="strict",
+                )
+            return response
 
     @app.get("/api/preview/{key}/{page:int}.png")
-    async def preview_page(key: PreviewKey, page: int):
-        hit = previews.get(key)
+    async def preview_page(key: PreviewKey, page: int, http: HttpRequest):
+        session = preview_session(http)
+        content_key, signature = key[:32], key[32:]
+        if session is None or not hmac.compare_digest(
+            signature, preview_signature(content_key, session)
+        ):
+            raise HTTPException(
+                404, "Preview expired", headers={"Cache-Control": "no-store"}
+            )
+        hit = previews.get(content_key)
         if hit is None or not 1 <= page <= len(hit.pages):
             raise HTTPException(
-                404, "Preview expired; change a setting to render it again"
+                404,
+                "Preview expired; change a setting to render it again",
+                headers={"Cache-Control": "no-store"},
             )
-        # The key is a hash of the content, so a page image never changes.
+        # The browser must have both the signed URL and its anonymous session cookie.
         return Response(
             hit.pages[page - 1],
             media_type="image/png",
-            headers={"Cache-Control": "private, max-age=31536000, immutable"},
+            headers={"Cache-Control": "no-store"},
         )
 
     @app.get("/api/render")
