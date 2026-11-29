@@ -53,6 +53,7 @@
               # Development Tools
               pkgs.hongdown
               pkgs.js-beautify
+              pkgs.mypy
               pkgs.nixfmt-tree
               pkgs.pyright
               pkgs.ruff

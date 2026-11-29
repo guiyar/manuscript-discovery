@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "httpx", "mypy"]
 
 [project.scripts]
 manuscript-discovery = "manuscript_discovery.__main__:main"
@@ -28,6 +28,10 @@ packages = ["src/manuscript_discovery"]
 
 [tool.hatch.build.hooks.custom]
 path = "hatch_build.py"
+
+[tool.mypy]
+files = ["src"]
+strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
