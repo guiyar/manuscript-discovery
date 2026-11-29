@@ -196,9 +196,16 @@ What nginx does:
     and never retries a render on another attempt.
 - Waits `nginx.readTimeout` (default 45 s) for the app, which must stay above
     `MANUSCRIPT_TIMEOUT_S`.
-- Answers `404` for `/healthz`, `/readyz` and `/api/health` from outside. Probe
-    them on the host through the socket, e.g.
+- Passes the app only the paths it serves (the UI files, `/favicon.ico` and the
+    `/api` routes) and answers `404` itself to everything else, whatever the
+    method, so scanners and typos never reach it. That includes `/healthz`,
+    `/readyz` and `/api/health` from outside: probe them on the host through the
+    socket, e.g.
     `curl --unix-socket /run/manuscript-discovery/app.sock http://localhost/readyz`.
+    Repeated slashes are not merged, so `//api//translations` is a `404` too.
+    If the UI gains a file (an image, a script), add its name to
+    `nginx.staticFiles` (default `index.html` and `styles.css`);
+    `tests/test_nginx_paths.py` fails when the module and the app disagree.
 
 The app's own security headers (including the hash-based CSP) pass through
 untouched.

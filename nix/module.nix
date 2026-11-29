@@ -31,6 +31,31 @@ let
     limit_except GET HEAD { deny all; }
   '';
 
+  # nginx hands the app exactly what it serves and answers 404 itself to everything else, so scanners
+  # and typos never reach it. These mirror the routes in app.py (tests/test_nginx_paths.py checks
+  # that they still do). The health endpoints (/healthz, /readyz, /api/health) are deliberately
+  # absent: they are for whoever runs the host, over the socket, not for the world. The patterns
+  # use `+`, not `{n}`, because an unquoted brace would end the location in nginx's syntax; the app
+  # still validates ids and keys strictly.
+  appPaths = [
+    "= /"
+    "= /favicon.ico"
+    "~ ^/api/translations(/[A-Za-z0-9_.-]+(/outline)?)?$"
+    "~ ^/api/preview/[0-9a-f]+/[0-9]+\\.png$"
+  ]
+  ++ map (file: "= /${file}") nginx.staticFiles;
+
+  # A location that passes the request to the app, with the shared proxy settings and the general
+  # per-client rate limit.
+  toApp = {
+    proxyPass = "http://manuscript-discovery";
+    recommendedProxySettings = false;
+    extraConfig = ''
+      ${proxy}
+      limit_req zone=md_other burst=60 nodelay;
+    '';
+  };
+
   rootDir = "/var/lib/manuscript-discovery-root";
   ingestRoot = "${rootDir}-ingest";
   dbPath = "${cfg.dataDir}/library.sqlite";
@@ -144,7 +169,8 @@ in
       enable = lib.mkEnableOption ''
         a hardened nginx in front of the app. The app then listens on a Unix socket only (no TCP port,
         and a unit with no network at all), and nginx terminates TLS, redirects HTTP, rate-limits the
-        expensive routes, restricts methods and hides the health endpoints'';
+        expensive routes, restricts methods, hides the health endpoints and answers 404 to any path
+        the app does not serve'';
       domain = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -176,6 +202,18 @@ in
           default = "30r/s";
           description = "Per-client rate for everything else (bursts of 60 are allowed).";
         };
+      };
+      staticFiles = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9_.-]+");
+        default = [
+          "index.html"
+          "styles.css"
+        ];
+        description = ''
+          The files the UI is made of (src/manuscript_discovery/static), served at the site root.
+          nginx passes these paths to the app and answers 404 to every other path the app does not
+          serve. Add a file here when adding one to the UI.
+        '';
       };
       readTimeout = lib.mkOption {
         type = lib.types.str;
@@ -373,6 +411,9 @@ in
             forceSSL = true;
             extraConfig = ''
               add_header Strict-Transport-Security "max-age=31536000" always;
+              # Match paths as sent: with the default, //api//translations would match the location for
+              # /api/translations and reach the app.
+              merge_slashes off;
               client_max_body_size 1k;
               client_header_timeout 10s;
               client_body_timeout 10s;
@@ -382,15 +423,7 @@ in
               limit_conn_status 429;
               limit_req_status 429;
             '';
-            locations = {
-              "/" = {
-                proxyPass = "http://manuscript-discovery";
-                recommendedProxySettings = false;
-                extraConfig = ''
-                  ${proxy}
-                  limit_req zone=md_other burst=60 nodelay;
-                '';
-              };
+            locations = lib.genAttrs appPaths (_: toApp) // {
               "= /api/preview" = {
                 proxyPass = "http://manuscript-discovery";
                 recommendedProxySettings = false;
@@ -410,9 +443,11 @@ in
                   limit_req zone=md_pdf_global burst=10 nodelay;
                 '';
               };
-              # Probes and diagnostics are for whoever runs the host, over the socket; not for the world.
-              "~ ^/(healthz|readyz|api/health)$" = {
+              # Everything else, whatever the method: not found, without troubling the app. That
+              # includes the probes and diagnostics, which are for whoever runs the host.
+              "/" = {
                 return = "404";
+                extraConfig = "limit_req zone=md_other burst=60 nodelay;";
               };
             };
           };
