@@ -144,25 +144,37 @@ startup font self-test shares the compiler limit. Outside NixOS, `TYPST_JOBS`
 additional to the render timeout; a proxy may time out first during overload.
 
 On NixOS, ingestion runs in a separate oneshot unit before the web service
-starts (only when `sourceDir` is set). The web unit mounts `dataDir` read-only
-and does not mount source archives. The ingestion unit uses its own
-`manuscript-discovery-ingest` UID; the web unit receives read access through
-the dedicated `manuscript-discovery-db` group (not nginx's socket group).
+starts (only when `sourceDir` is set). The web unit does not mount source
+archives. The ingestion unit uses its own `manuscript-discovery-ingest` UID; the
+web unit receives read access to the database through the dedicated
+`manuscript-discovery-db` group (not nginx's socket group).
 
-`services.manuscript-discovery.dataDir` defaults to
-`/var/lib/manuscript-discovery`. The database is always `library.sqlite` inside
-that directory. Use a dedicated directory; tmpfiles sets its owner and mode
-(0750), and all of its contents are visible to the web unit. With ingestion
-enabled, tmpfiles also sets the owner and mode (0640) of an existing database.
-Ensure the ingestion user can read the source archives. With no `sourceDir`,
-provide an existing `library.sqlite` readable by the web user or database group.
+`services.manuscript-discovery.dataDir` (default
+`/var/lib/manuscript-discovery`) holds everything the app stores, in three
+directories that tmpfiles manages:
 
-If upgrading from a custom `dbPath`, stop the web service, set `dataDir` to
-the old database's parent directory, and rename the database to `library.sqlite`
-if necessary, after closing all writers and checkpointing any WAL. The default
-location is unchanged. To refresh sources, restart
-`manuscript-discovery.service`, not the ingestion unit directly. Stop the web
-unit before running any external database writer.
+- `db/` is the database, `library.sqlite`. Mode 0750, owned by the ingestion
+    user (the web user when there is no `sourceDir`) and the
+    `manuscript-discovery-db` group: ingestion writes it, the web unit reads it.
+    Ingestion creates the files group-readable (0640).
+- `web-root/` and `ingest-root/` are the two units' systemd `RootDirectory`
+    (the second only with `sourceDir`): root-owned, empty skeletons that systemd
+    fills with mounts.
+
+Each unit mounts only `db/`, at `/db` inside its own root, so the web service
+cannot see the ingestion root or anything else in `dataDir`, which is itself
+root-only (0750). Use a dedicated directory. Ensure the ingestion user can read
+the source archives. With no `sourceDir`, put an existing `library.sqlite` in
+`db/`, readable by the web user or the database group.
+
+If upgrading from a layout with `library.sqlite` directly in `dataDir` (and the
+roots in `/var/lib/manuscript-discovery-root` and `-ingest`), stop the web
+service, close all writers, checkpoint any WAL, and move the database (with its
+`-wal` and `-shm` files, if any) into `dataDir/db/`. With `sourceDir` set you
+can skip the move and let ingestion rebuild the database. The old root
+directories were empty mount points and can be removed. To refresh sources,
+restart `manuscript-discovery.service`, not the ingestion unit directly. Stop
+the web unit before running any external database writer.
 
 The app then listens on a Unix socket instead of a TCP port, which is what
 makes the rest tighter:

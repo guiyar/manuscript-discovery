@@ -56,9 +56,16 @@ let
     '';
   };
 
-  rootDir = "/var/lib/manuscript-discovery-root";
-  ingestRoot = "${rootDir}-ingest";
-  dbPath = "${cfg.dataDir}/library.sqlite";
+  # Everything the app stores lives under dataDir:
+  #   web-root/     the web unit's RootDirectory: an empty skeleton that systemd fills with mounts
+  #   ingest-root/  the ingestion unit's, likewise (only with sourceDir)
+  #   db/           the database, library.sqlite
+  # Each unit mounts only db/ (at /db inside its root), so neither can see the other's root or
+  # anything else in dataDir.
+  webRoot = "${cfg.dataDir}/web-root";
+  ingestRoot = "${cfg.dataDir}/ingest-root";
+  dbDir = "${cfg.dataDir}/db";
+  dbMount = "/db"; # where both units see dbDir
   ingestUnit = "manuscript-discovery-ingest.service";
   hasSources = cfg.sourceDir != null;
   ingestUser = "manuscript-discovery-ingest";
@@ -69,7 +76,7 @@ let
   appEnvironment =
     lib.mapAttrs' (name: value: lib.nameValuePair "MANUSCRIPT_${lib.toUpper name}" value) cfg.settings
     // {
-      MANUSCRIPT_DB_PATH = dbPath;
+      MANUSCRIPT_DB_PATH = "${dbMount}/library.sqlite";
     };
 
   sandbox = {
@@ -128,8 +135,8 @@ in
       type = lib.types.str;
       default = "/var/lib/manuscript-discovery";
       description = ''
-        Absolute path to a dedicated data directory containing library.sqlite.
-        Managed by tmpfiles; writable by ingestion and mounted read-only by the web app.
+        Absolute path to the directory that holds everything the app stores. Use a dedicated
+        directory; tmpfiles manages it.
       '';
     };
     sourceDir = lib.mkOption {
@@ -287,10 +294,10 @@ in
               # Ingestion writes a potentially large database; only serving has this cap.
               LimitFSIZE = "64M";
               Restart = "on-failure";
-              RootDirectory = rootDir;
+              RootDirectory = webRoot;
               BindReadOnlyPaths = [
                 "/nix/store"
-                cfg.dataDir
+                "${dbDir}:${dbMount}"
               ];
               SupplementaryGroups = [ dbGroup ];
               # No StateDirectory, BindPaths or ReadWritePaths: SQLite cannot be
@@ -344,8 +351,8 @@ in
               "/nix/store"
               (toString cfg.sourceDir)
             ];
-            BindPaths = [ cfg.dataDir ];
-            ReadWritePaths = [ cfg.dataDir ];
+            BindPaths = [ "${dbDir}:${dbMount}" ];
+            ReadWritePaths = [ dbMount ];
             PrivateNetwork = true;
             IPAddressDeny = "any";
             RestrictAddressFamilies = [ "AF_UNIX" ];
@@ -363,8 +370,11 @@ in
         );
 
         systemd.tmpfiles.rules = [
-          "d ${rootDir} 0755 root root -"
-          "d ${cfg.dataDir} 0750 ${if hasSources then ingestUser else user} ${dbGroup} -"
+          # The directories systemd chroots into must belong to root; dataDir itself only needs to be
+          # reachable by root, which sets the mounts up. db/ is the one place the app's users write or read.
+          "d ${cfg.dataDir} 0750 root root -"
+          "d ${webRoot} 0755 root root -"
+          "d ${dbDir} 0750 ${if hasSources then ingestUser else user} ${dbGroup} -"
         ]
         ++ lib.optionals hasSources [
           "d ${ingestRoot} 0755 root root -"
