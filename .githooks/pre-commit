@@ -2,6 +2,6 @@
 set -eu
 
 hongdown -c && \
-    treefmt --formatters nixfmt && \
+    treefmt --fail-on-change --formatters nixfmt && \
     ruff check && \
     ruff format --check
