@@ -12,24 +12,24 @@
   <div class="flex h-full flex-col md:flex-row">
 
     <!-- Small screens: a slim bar with the menu button. The form below becomes its drawer. -->
-    <div class="flex shrink-0 items-center justify-between border-b border-line bg-panel px-4 py-2 md:hidden">
-      <p class="small-caps text-lg font-semibold tracking-wide">Manuscript Discovery</p>
-      <button type="button" id="menu" aria-controls="form" aria-expanded="false" class="btn btn-secondary gap-2 px-3 py-1.5"><svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <header class="relative z-50 flex shrink-0 items-center justify-between border-b border-line bg-panel px-4 py-2 md:hidden">
+      <button type="button" id="menu" aria-controls="form" aria-expanded="false" class="btn gap-2 px-3 py-1.5 bg-transparent text-accent ring-0 ring-accent ring-inset aria-expanded:ring-1 hover:bg-accent/10">
+        <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" />
-        </svg>Settings</button>
-    </div>
-    <div id="backdrop" hidden class="fixed inset-0 z-40 bg-ink/50 md:hidden"></div>
+        </svg>
+      </button>
+      <p class="small-caps text-lg font-semibold tracking-wide">Manuscript Discovery</p>
+    </header>
+
+    <div id="backdrop" hidden class="fixed inset-x-0 top-12 bottom-0 z-40 bg-ink/50 md:hidden"></div>
 
     <!-- Passage, translations and settings: a sidebar, or on small screens a drawer -->
-    <form id="form" autocomplete="off" aria-label="Passage and settings" class="invisible fixed inset-y-0 left-0 z-50 w-[min(24rem,90vw)] -translate-x-full space-y-6 overflow-y-auto border-r border-line bg-panel p-6 transition-[translate,visibility] duration-200 motion-reduce:transition-none data-open:visible data-open:translate-x-0 data-open:shadow-2xl md:visible md:static md:z-auto md:w-96 md:shrink-0 md:translate-x-0 md:shadow-none">
+    <form id="form" autocomplete="off" aria-label="Passage and settings" class="invisible fixed inset-x-0 top-12 bottom-0 left-0 z-50 w-[min(24rem,90vw)] -translate-x-full space-y-6 overflow-y-auto border-r border-line bg-panel p-6 transition-[translate,visibility] duration-200 motion-reduce:transition-none data-open:visible data-open:translate-x-0 data-open:shadow-2xl md:visible md:static md:inset-auto md:z-auto md:w-96 md:shrink-0 md:translate-x-0 md:shadow-none">
       <header class="flex items-start justify-between gap-4">
         <div>
-          <h1 class="small-caps text-2xl leading-tight font-semibold tracking-wide">Manuscript Discovery</h1>
-          <p class="mt-1 text-sm text-muted italic">Biblical passages set as clean manuscripts for study.</p>
+          <h1 class="small-caps hidden text-2xl leading-tight font-semibold tracking-wide md:block">Manuscript Discovery</h1>
+          <p class="text-sm text-muted italic md:mt-1">Set Biblical passages as manuscripts for study.</p>
         </div>
-        <button type="button" id="closeMenu" aria-label="Close settings" class="btn btn-secondary -mt-1 -mr-2 p-2 md:hidden"><svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M5 5l10 10M15 5L5 15" />
-          </svg></button>
       </header>
 
       <fieldset class="space-y-4">
@@ -73,8 +73,6 @@
       </fieldset>
 
       <div id="problems" role="status" aria-live="polite" hidden class="rounded-md border border-l-4 border-error bg-error/10 p-3 text-sm text-ink"></div>
-
-      <button type="button" id="download" class="btn btn-primary w-full max-md:hidden">Download PDF</button>
 
       <details open class="group/settings border-t border-line pt-4">
         <summary class="heading flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"><svg class="size-4 shrink-0 transition-transform group-open/settings:rotate-90" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -137,26 +135,23 @@
       </details>
     </form>
 
-    <!-- Preview. The view switch and the status float over it; on small screens it fills the width. -->
-    <main class="flex min-h-0 min-w-0 flex-1 flex-col md:px-6 md:pt-6">
-      <div class="relative min-h-0 flex-1 overflow-hidden bg-panel shadow-sm md:rounded-t-lg md:border md:border-b-0 md:border-line">
+    <main class="flex min-h-0 min-w-0 flex-1 overflow-auto flex-col md:p-6">
+      <div class="relative min-h-0 flex-1 overflow-hidden bg-panel shadow-sm md:rounded-lg md:border md:border-line">
         <div id="status" role="status" aria-live="polite" class="absolute top-3 left-3 z-10 max-w-[calc(100%-9rem)] rounded-md bg-panel/90 px-2.5 py-1 text-sm text-ink italic shadow ring-1 ring-line empty:hidden [&.error]:font-semibold [&.error]:text-error [&.error]:not-italic"></div>
         <div class="absolute top-3 right-3 z-10 inline-flex rounded-md shadow-md" role="group" aria-label="Preview as">
           <button type="button" id="viewPage" aria-pressed="true" class="rounded-l-md cursor-pointer px-3 py-1.5 text-sm font-medium bg-panel text-ink ring-1 ring-line ring-inset hover:bg-field aria-pressed:bg-accent aria-pressed:text-accent-ink aria-pressed:ring-accent">Page</button>
           <button type="button" id="viewText" aria-pressed="false" class="rounded-r-md cursor-pointer px-3 py-1.5 text-sm font-medium bg-panel text-ink ring-1 ring-line ring-inset hover:bg-field aria-pressed:bg-accent aria-pressed:text-accent-ink aria-pressed:ring-accent">Text</button>
         </div>
         <div id="empty" class="grid h-full place-content-center p-8 text-center text-muted italic">
-          <p class="max-w-sm">Choose a translation and a passage. The page appears here and follows every change.</p>
+          <p class="max-w-sm">Choose a passage and a translation. The page appears here and updates with changes.</p>
         </div>
-        <div id="pages" aria-busy="false" hidden class="grid h-full content-start justify-items-center gap-4 overflow-auto bg-desk p-4 pt-16 transition-opacity aria-busy:opacity-50 max-md:pb-24"></div>
-        <pre id="text" hidden class="h-full overflow-auto p-6 pt-16 font-serif text-base leading-7 whitespace-pre-wrap max-md:pb-24"></pre>
+        <div id="pages" aria-busy="false" hidden class="grid grid-cols-1 lg:grid-cols-2 h-full content-start justify-items-center gap-1 overflow-auto transition-opacity aria-busy:opacity-50"></div>
+        <pre id="text" hidden class="h-full overflow-x-hidden overflow-y-auto p-6 font-serif text-base leading-7 whitespace-pre-wrap max-md:pb-24"></pre>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:inset-x-auto md:left-1/2 md:bottom-6 md:-translate-x-1/2 md:p-0 md:pb-[env(safe-area-inset-bottom)]">
+          <button type="button" id="download" class="btn pointer-events-auto w-full shadow-lg md:w-auto md:px-16 bg-accent text-accent-ink hover:bg-accent/90">Download PDF</button>
+        </div>
       </div>
     </main>
-
-    <!-- Small screens: the download button stays at the bottom of the screen, over the preview -->
-    <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
-      <button type="button" id="downloadFloat" class="btn btn-primary pointer-events-auto w-full shadow-lg">Download PDF</button>
-    </div>
   </div>
 
   <script>
@@ -169,7 +164,6 @@
     const PICK_GROUP = "heading sticky top-0 border-b border-line bg-panel px-3 py-1.5 text-xs";
     const PICK_OPTION = "cursor-pointer px-3 py-1.5 text-sm hover:bg-field aria-selected:font-semibold data-active:bg-accent data-active:text-accent-ink";
     const PICK_NOTE = "px-3 py-2 text-sm text-muted italic";
-    const downloads = [$("download"), $("downloadFloat")]; // the sidebar button, and the one fixed to the screen on small ones
     const outlines = {}; // translation id -> outline
     const names = {}; // translation id -> display name
     const bookNames = {}; // book code -> name, accumulated from every outline seen
@@ -503,7 +497,7 @@
           box.append(b);
         }
       }
-      for (const b of downloads) b.disabled = list.length > 0;
+      $("download").disabled = list.length > 0;
       saveState();
       if (list.length) {
         clearTimeout(timer);
@@ -655,7 +649,7 @@
     $("form").addEventListener("submit", (e) => e.preventDefault());
 
     async function download() {
-      for (const b of downloads) b.disabled = true;
+      $("download").disabled = true;
       status("Typesetting the PDF…");
       try {
         const res = await api(`/api/render?${query("pdf", true)}`);
@@ -673,20 +667,26 @@
         check();
       }
     }
-    for (const b of downloads) b.addEventListener("click", download);
+    $("download").addEventListener("click", download);
 
     /* ---- small screens: the form is a drawer ---- */
+    function isDrawerOpen() {
+      return $("form").hasAttribute("data-open");
+    }
+
     function drawer(open) {
       $("form").toggleAttribute("data-open", open);
       $("backdrop").hidden = !open;
       $("menu").setAttribute("aria-expanded", String(open));
-      (open ? $("closeMenu") : $("menu")).focus();
+      if (!open) {
+        $("menu").focus();
+      }
     }
-    $("menu").addEventListener("click", () => drawer(true));
-    $("closeMenu").addEventListener("click", () => drawer(false));
+
+    $("menu").addEventListener("click", () => drawer(!isDrawerOpen()));
     $("backdrop").addEventListener("click", () => drawer(false));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && $("form").hasAttribute("data-open")) drawer(false);
+      if (e.key === "Escape" && isDrawerOpen()) drawer(false);
     });
 
     $("book").addEventListener("change", newBook);

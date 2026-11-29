@@ -107,7 +107,7 @@ test("chapter and verse are selectors listing what exists", async (t) => {
   });
 });
 
-test("the form's sections: Passage, Translation, Download, then Settings", async () => {
+test("the form's sections: Passage, Translation then Settings", async () => {
   const w = await open("");
   const doc = w.document;
   const form = $(w, "form");
@@ -115,8 +115,8 @@ test("the form's sections: Passage, Translation, Download, then Settings", async
   const before = (a, b) => Boolean(a.compareDocumentPosition(b) & w.Node.DOCUMENT_POSITION_FOLLOWING);
   const [passage, translation] = form.querySelectorAll("fieldset");
   const settings = form.querySelector("details");
-  assert.ok(before(passage, translation) && before(translation, $(w, "download")) && before(w.document.getElementById("download"), settings));
-  assert.match(form.querySelector("header p").textContent, /^Biblical passages set as clean manuscripts for study\.$/);
+  assert.ok(before(passage, translation) && before(translation, settings));
+  assert.match(form.querySelector("header p").textContent, /^Set Biblical passages as manuscripts for study\.$/);
   assert.ok(doc.querySelector("main").textContent.indexOf("Biblical passages") < 0, "the subtitle lives in the drawer");
 });
 
@@ -153,14 +153,12 @@ test("on small screens the form is a drawer, and the download button is separate
     $(w, "backdrop").click();
     assert.deepEqual(state(), [false, true, "false"]);
     $(w, "menu").click();
-    $(w, "closeMenu").click();
+    $(w, "menu").click();
     assert.deepEqual(state(), [false, true, "false"]);
   });
-  await t.test("the fixed download button is outside the drawer, and both stay in step", async () => {
-    assert.ok(!form.contains($(w, "downloadFloat")) && form.contains($(w, "download")));
-    assert.equal($(w, "download").disabled || $(w, "downloadFloat").disabled, false);
+  await t.test("the fixed download button is disabled when there is a problem", async () => {
     await pick(w, "t1", "Tiny Version (TNY)");   // no Genesis: nothing to download
-    assert.ok($(w, "download").disabled && $(w, "downloadFloat").disabled);
+    assert.ok($(w, "download").disabled);
   });
 });
 
