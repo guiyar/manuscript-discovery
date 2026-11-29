@@ -1,6 +1,4 @@
-"""Response headers the app itself must produce. TLS, HSTS, compression and rate limiting belong to
-the reverse proxy in front of it; the Content-Security-Policy cannot, because it carries hashes of
-this app's own inline script (and any inline style), which only the app knows."""
+"""Application security headers, including a CSP derived from the served HTML."""
 
 from __future__ import annotations
 
@@ -14,8 +12,7 @@ def _same_origin(href: str) -> bool:
 
 
 class _InlineBlocks(HTMLParser):
-    """The exact text of every inline <script> and <style> block, and whether the page links a
-    same-origin stylesheet."""
+    """Collect inline blocks for hashing and detect linked local stylesheets."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
@@ -46,20 +43,16 @@ class _InlineBlocks(HTMLParser):
 
 
 def _sources(blocks: list[str], *, own_files: bool = False) -> str:
-    hashes = [
-        "'sha256-"
-        + base64.b64encode(hashlib.sha256(b.encode("utf-8")).digest()).decode()
-        + "'"
-        for b in blocks
-    ]
-    return " ".join([*(["'self'"] if own_files else []), *hashes]) or "'none'"
+    sources = ["'self'"] if own_files else []
+    for block in blocks:
+        digest = hashlib.sha256(block.encode("utf-8")).digest()
+        encoded = base64.b64encode(digest).decode()
+        sources.append(f"'sha256-{encoded}'")
+    return " ".join(sources) or "'none'"
 
 
 def content_security_policy(index_html: str) -> str:
-    """Allow exactly the inline script this page contains, its own stylesheet (and any inline style
-    it has), same-origin requests and images, and nothing else: no 'unsafe-inline', no
-    'unsafe-eval', no framing, no base or form tricks. A stylesheet is allowed only when the page
-    links one from its own origin."""
+    """Allow hashed inline blocks and same-origin stylesheets linked by the page."""
     parser = _InlineBlocks()
     parser.feed(index_html)
     return "; ".join(

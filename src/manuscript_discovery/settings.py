@@ -7,44 +7,29 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Configuration, read from ``MANUSCRIPT_*`` environment variables and validated at startup:
-    a bad value stops the app with a clear message instead of misbehaving later."""
+    """Application settings validated from MANUSCRIPT_* environment variables."""
 
     model_config = SettingsConfigDict(env_prefix="MANUSCRIPT_")
 
     db_path: Path = Path("library.sqlite")
-    font_dir: Path | None = None  # if set, ONLY these fonts are used (reproducible)
-    static_dir: Path | None = (
-        None  # default: the minified build if present, else the readable source
-    )
+    font_dir: Path | None = None  # If set, ignore system fonts.
+    static_dir: Path | None = None  # Override automatic asset selection.
     typst_bin: str = "typst"
-    max_verses: int = Field(3000, ge=1, le=10_000)  # largest selection accepted
-    max_concurrent: int = Field(
-        default_factory=lambda: os.cpu_count() or 1, ge=1
-    )  # concurrent document requests, including Typst: one per core
-    typst_jobs: int | None = Field(None, ge=1)  # parallel jobs per Typst compiler
-    max_waiting: int = Field(
-        16, ge=0
-    )  # document requests allowed to queue; more are refused with 503
-    timeout_s: float = Field(
-        30.0, gt=0, le=300
-    )  # one render; keep the proxy's read timeout above this
-    preview_pages: int = Field(6, ge=1, le=20)  # pages shown in the live preview
-    preview_ppi: int = Field(
-        96, ge=48, le=200
-    )  # screen resolution; the PDF is the print-quality output
-    max_pdf_mb: int = Field(32, ge=1, le=1024)  # maximum PDF response size
-    max_preview_mb: int = Field(32, ge=1, le=1024)  # combined PNG output size
-    preview_cache_mb: float = Field(64, gt=0)  # rendered previews kept in memory
-    limit_concurrency: int = Field(64, ge=2)  # Uvicorn connections or tasks
+    max_verses: int = Field(3000, ge=1, le=10_000)
+    max_concurrent: int = Field(default_factory=lambda: os.cpu_count() or 1, ge=1)
+    typst_jobs: int | None = Field(None, ge=1)
+    max_waiting: int = Field(16, ge=0)
+    timeout_s: float = Field(30.0, gt=0, le=300)  # Per compiler invocation.
+    preview_pages: int = Field(6, ge=1, le=20)
+    preview_ppi: int = Field(96, ge=48, le=200)
+    max_pdf_mb: int = Field(32, ge=1, le=1024)
+    max_preview_mb: int = Field(32, ge=1, le=1024)  # Combined PNG size.
+    preview_cache_mb: float = Field(64, gt=0)
+    limit_concurrency: int = Field(64, ge=2)  # Uvicorn connections or tasks.
     host: str = "127.0.0.1"
     port: int = Field(8000, ge=1, le=65535)
-    unix_socket: Path | None = (
-        None  # listen here instead of host:port; created with mode 0660 (see listen.py)
-    )
-    trusted_proxies: str | None = (
-        None  # who may set X-Forwarded-For/-Proto; see forwarded_allow_ips
-    )
+    unix_socket: Path | None = None  # Replaces the TCP listener.
+    trusted_proxies: str | None = None
     log_level: Literal["debug", "info", "warning", "error"] = "info"
 
     @field_validator("unix_socket")
@@ -56,12 +41,7 @@ class Settings(BaseSettings):
 
     @property
     def forwarded_allow_ips(self) -> str:
-        """Whose X-Forwarded-* headers to believe.
-
-        Over TCP only a named proxy (default: this machine). On a Unix socket a peer has no address
-        to compare, and the socket's file permissions already decide who may connect, so the
-        headers are trusted by default; set MANUSCRIPT_TRUSTED_PROXIES to override either way.
-        """
+        """Trust loopback over TCP; Unix socket access is controlled by file permissions."""
         if self.trusted_proxies is not None:
             return self.trusted_proxies
         return "*" if self.unix_socket else "127.0.0.1"

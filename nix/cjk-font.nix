@@ -1,9 +1,4 @@
-# Static (non-variable) Noto Serif CJK, pinned to the upstream release tag.
-#
-# nixpkgs' noto-fonts-cjk-serif is the *variable* build. Typst before 0.15 draws that font as empty
-# boxes in PNG export (the PDF is fine), and the preview is PNG. Keeping the static build in the font
-# closure works on every Typst version tested (0.12 to 0.15). One file holds the SC, TC, JP, KR and HK
-# families, which is what typography.py asks for.
+# Static Noto Serif CJK avoids missing glyphs in PNG export with older Typst.
 { stdenvNoCC, fetchurl }:
 
 stdenvNoCC.mkDerivation {

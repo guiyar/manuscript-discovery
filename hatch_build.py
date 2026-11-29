@@ -1,10 +1,4 @@
-"""Wheel build hook: ship the compiled stylesheet and minified assets (see
-src/manuscript_discovery/assets.py).
-
-Without `tailwindcss` on PATH the build still works but the UI is unstyled; without `minify` it
-ships the readable source (the app serves it as a fallback). MANUSCRIPT_REQUIRE_TAILWIND and
-MANUSCRIPT_REQUIRE_MINIFY turn those into errors, as they are in the Nix build.
-"""
+"""Include compiled UI assets in wheels when the build tools are available."""
 
 import importlib.util
 import os
@@ -32,7 +26,7 @@ class BuildAssets(BuildHookInterface):
         assets = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(assets)
 
-        # Generated, so gitignored: name them so the wheel includes them.
+        # Include generated assets even though Git ignores them.
         if self._have(
             "tailwindcss", "MANUSCRIPT_REQUIRE_TAILWIND", "the UI will be unstyled"
         ):

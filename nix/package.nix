@@ -14,8 +14,7 @@ python3Packages.buildPythonApplication {
   src = lib.cleanSource ../.;
 
   build-system = [ python3Packages.hatchling ];
-  # `tailwindcss` and `minify` run in the wheel build hook (hatch_build.py). Without them the build
-  # would quietly ship an unstyled, unminified UI, so this build insists on both.
+  # Require both asset tools in the wheel build hook.
   nativeBuildInputs = [
     minify
     tailwindcss_4
@@ -31,7 +30,7 @@ python3Packages.buildPythonApplication {
     cachetools
   ];
 
-  # Typst and the fonts travel with the program: no reliance on the host's PATH or fontconfig.
+  # Use bundled Typst and fonts.
   makeWrapperArgs = [
     "--prefix PATH : ${lib.makeBinPath [ typst ]}"
     "--set-default MANUSCRIPT_FONT_DIR ${fonts}/share/fonts"
@@ -42,7 +41,7 @@ python3Packages.buildPythonApplication {
     python3Packages.httpx
     typst
   ];
-  # The build fails if this font set cannot draw CJK in PNG previews (see diagnostics.py).
+  # Require successful CJK rendering during tests.
   preCheck = ''
     export MANUSCRIPT_FONT_DIR=${fonts}/share/fonts
     export MANUSCRIPT_EXPECT_CJK=1

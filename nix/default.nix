@@ -3,10 +3,7 @@
 }:
 
 let
-  # Fonts are part of the environment, so output never depends on what the host has
-  # installed. Libertinus Serif covers Latin, Greek and Cyrillic; the STATIC Noto Serif CJK
-  # covers Chinese/Japanese/Korean (not nixpkgs' variable build: see nix/cjk-font.nix);
-  # Noto supplies per-glyph fallback for other scripts.
+  # Bundle the font set independently of the host's installed fonts.
   fonts = pkgs.symlinkJoin {
     name = "manuscript-discovery-fonts";
     paths = [

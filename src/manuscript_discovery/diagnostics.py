@@ -1,9 +1,6 @@
-"""Startup self-test: can this Typst and font set really draw CJK text in PNG previews?
+"""Detect missing CJK glyphs in PNG previews by comparing two characters per font.
 
-Why it exists: Typst before 0.15 draws empty boxes in PNG export for the variable Noto Serif CJK
-font that nixpkgs ships, while the same document exports to PDF perfectly. Nothing errors, so the
-failure is silent. The test renders two different characters per CJK family; when the glyphs are
-missing both come out as the same "no glyph" box, so identical images mean failure.
+Identical images indicate a rendering failure that may not produce a compiler error.
 """
 
 from __future__ import annotations
@@ -16,7 +13,7 @@ from .typeset import TypesetError, _compile, finish, read_pages, spawn_typst
 from .typography import CJK_FONTS
 
 log = logging.getLogger(__name__)
-_SAMPLES = ("我", "帝")  # any two different, common characters
+_SAMPLES = ("我", "帝")
 
 
 def _source() -> str:

@@ -33,8 +33,7 @@ PreviewKey = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 
 
 class Static(StaticFiles):
-    """Serves the UI. StaticFiles supplies ETag and Last-Modified and answers conditional requests with
-    304; `no-cache` makes browsers use them on every load, so a new release is picked up at once."""
+    """Serve UI assets with conditional revalidation."""
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
@@ -108,12 +107,11 @@ def _summary(t: Translation) -> dict:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     library = Library(settings.db_path)
-    # Admit requests before loading chapters, and hold the slot until the response
-    # is constructed. The separate compiler gate must never be acquired recursively.
+    # Hold admission through document construction and response preparation.
+    # The compiler has a separate semaphore, also used by the font diagnostic.
     document_gate = Gate(settings.max_concurrent, settings.max_waiting)
-    gate = asyncio.Semaphore(settings.max_concurrent)
-    # Rendered previews, keyed by a hash of exactly what was rendered. Only touched from the
-    # event loop, so no locking. Sized in bytes.
+    compiler_gate = asyncio.Semaphore(settings.max_concurrent)
+    # The cache is accessed only on the event loop; its capacity is in bytes.
     previews: LRUCache = LRUCache(
         maxsize=int(settings.preview_cache_mb * 1024 * 1024),
         getsizeof=lambda p: sum(map(len, p.pages)) or 1,
@@ -123,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def compile_preview(key: str, data: dict, complete: bool) -> Preview:
         started = time.perf_counter()
-        pages = await render_png(data, settings, gate)
+        pages = await render_png(data, settings, compiler_gate)
         hit = Preview(
             pages[: settings.preview_pages],
             complete and len(pages) <= settings.preview_pages,
@@ -141,8 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def shared_preview(
         key: str, data: dict, complete: bool, http: HttpRequest
     ) -> Preview:
-        # All map operations happen on the event loop without an await between
-        # lookup and registration. The enclosing document gate bounds waiters.
+        # No await between lookup and registration: one task per preview key.
         entry = in_flight.get(key)
         if entry is None:
             entry = InFlightPreview(
@@ -152,8 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         entry.waiters += 1
         try:
             while True:
-                # asyncio.wait never cancels the shared task when this waiter
-                # disconnects or is cancelled.
+                # Waiting on the task directly would propagate cancellation.
                 done, _ = await asyncio.wait({entry.task}, timeout=0.1)
                 if done:
                     return entry.task.result()
@@ -165,12 +161,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 del in_flight[key]
                 if not entry.task.done():
                     entry.task.cancel()
-                # Keep our admission slot until the abandoned compiler has
-                # cleaned up. Also retrieve any exception from an abandoned task.
+                # Keep the admission slot until cleanup finishes, consuming any exception.
                 await asyncio.gather(entry.task, return_exceptions=True)
 
     async def _run_self_test() -> None:
-        app.state.health = await diagnostics.run(settings, gate=gate)
+        app.state.health = await diagnostics.run(settings, gate=compiler_gate)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -185,14 +180,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         check = asyncio.create_task(_run_self_test())
         yield
         check.cancel()
-        with contextlib.suppress(
-            asyncio.CancelledError
-        ):  # let a Typst run in progress be killed cleanly
+        with contextlib.suppress(asyncio.CancelledError):
             await check
         library.close()
 
-    # No interactive API docs or schema: they load scripts from a CDN, which the CSP forbids, and a
-    # public site has no need to advertise its API.
+    # Interactive API documentation requires resources prohibited by the CSP.
     app = FastAPI(
         title="Manuscript Discovery",
         version=__version__,
@@ -226,12 +218,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
-        """Liveness: the process is up and the event loop is turning."""
+        """Liveness probe."""
         return {"status": "ok"}
 
     @app.get("/readyz", include_in_schema=False)
     async def readyz():
-        """Readiness: it can actually serve passages (a library with translations, and Typst)."""
+        """Check that the library and Typst are available."""
         problems = []
         if not shutil.which(settings.typst_bin):
             problems.append("Typst not found")
@@ -256,7 +248,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        """Version, Typst version, and whether CJK text can be drawn in previews (still checking at first)."""
+        """Report the application version and font diagnostic."""
         return {"version": __version__, **(app.state.health or {"status": "checking"})}
 
     @app.get("/api/translations")
@@ -287,7 +279,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/preview")
     async def preview(q: Annotated[RenderQuery, Query()], http: HttpRequest):
-        """Render the first pages as low-resolution PNGs (screen preview, not for printing)."""
+        """Render low-resolution preview pages."""
         async with document_gate:
             if await http.is_disconnected():
                 return Response(status_code=499)
@@ -353,7 +345,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             try:
                 pdf = await render_pdf(
-                    doc.typst_data(), settings, gate, abort=http.is_disconnected
+                    doc.typst_data(),
+                    settings,
+                    compiler_gate,
+                    abort=http.is_disconnected,
                 )
             except Aborted:
                 return Response(status_code=499)
@@ -372,7 +367,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "styles.css is missing, so the UI will be unstyled: run `manuscript-discovery build-assets`"
         )
 
-    # Last, so every API route above wins; this serves the UI at "/".
+    # Mount the catch-all static route after the API routes.
     log.info(
         "manuscript-discovery %s: serving the UI from %s%s",
         __version__,

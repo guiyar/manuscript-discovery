@@ -1,8 +1,4 @@
-"""The library: every ingested translation, stored in SQLite (schema in schema.sql).
-
-``Library`` is what the web app uses (read-only, nothing cached in Python, so memory does not
-grow with the number of translations). ``LibraryWriter`` is used only by ``ingest``.
-"""
+"""SQLite storage with separate read-only and ingestion interfaces."""
 
 from __future__ import annotations
 
@@ -85,11 +81,8 @@ def _decode(chapter: int, blob: bytes) -> list[Piece]:
 
 
 def _like(term: str) -> str:
-    return (
-        "%"
-        + term.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        + "%"
-    )
+    escaped = term.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 def _translation(row: tuple) -> Translation:
@@ -101,7 +94,7 @@ _COLUMNS = "id, name, lang, meta, source_sha256"
 
 
 class Library:
-    """Read side. One read-only connection per thread."""
+    """Maintain one read-only SQLite connection per thread."""
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)

@@ -33,14 +33,12 @@ class Request:
     paper: str = "a4"
     size: float = 11.0
     title: str | None = None
-    paragraphs: bool = (
-        False  # keep paragraph breaks the source marks (off: continuous prose)
-    )
-    poetry: bool = True  # keep poetry lines the source marks
+    paragraphs: bool = False
+    poetry: bool = True
     line_numbers: bool = True  # per-page line numbers (the first text, when parallel)
-    notes: bool = True  # wide margins and open line spacing for study notes
+    notes: bool = True
     line_spacing: str = "1.5"  # with notes: "1.5" or "2" (double) lines
-    colophon: bool = True  # copyright and licence notice after each text
+    colophon: bool = True
 
 
 @dataclass(slots=True)
@@ -63,8 +61,7 @@ class Document:
         return not any(s.cut for s in self.sections)
 
     def preview_chars(self, pages: int) -> int:
-        """Generous estimate of how much text fills `pages` pages with these settings, so a cut
-        preview never shows fewer pages than asked for but layout cost stays bounded."""
+        """Estimate a character budget for the requested preview pages."""
         r = self.request
         area = {"a4": 1.0, "a5": 0.5, "a6": 0.25, "us-letter": 1.03}[r.paper]
         per_page = (
@@ -79,10 +76,7 @@ class Document:
         return int(per_page * pages * 1.3)
 
     def truncated(self, max_chars: int) -> Document:
-        """Keep roughly the first max_chars of each text, cutting inside a block at a word
-        boundary if need be (continuous prose is a single huge block). A preview shows only the
-        first few pages and page layout is the expensive part, so this bounds the cost of a
-        preview however large the selection. A cut text gets no colophon: it would sit mid-text."""
+        """Truncate each section near its character budget to limit preview layout work."""
         sections = []
         for s in self.sections:
             kept, size, cut = [], 0, False
@@ -140,9 +134,7 @@ class Document:
                     "hyphenate": s.typography.hyphenate,
                     "justify": s.typography.justify,
                     "cjk": s.typography.cjk,
-                    # Typst counts every numbered line on a page, whichever column it is in, and draws
-                    # all the numbers in one margin. So only the first text is numbered: its lines
-                    # then number cleanly, whatever the other column's line height.
+                    # Typst combines line numbers from both columns into one margin.
                     "numbered": r.line_numbers and i == 0,
                     "heading": s.translation.abbreviation if parallel else None,
                     "blocks": s.blocks,
@@ -207,8 +199,7 @@ def reference(name: str, c1: int, v1: int, c2: int, v2: int, last_verse) -> str:
 def resolve_range(
     t: Translation, ob: BookOutline, req: Request
 ) -> tuple[int, int, int, int]:
-    """Check the requested range against this translation. Never alters it: a range the
-    translation cannot satisfy is an error that names the translation and the shortfall."""
+    """Validate a range without clamping it to the translation's outline."""
     n = len(ob.verses)
     c1, v1 = req.c1, req.v1
     c2 = req.c2 if req.c2 is not None else c1
@@ -231,8 +222,7 @@ def resolve_range(
 def build_blocks(
     pieces: list[Piece], ty: Typography, *, paragraphs: bool, poetry: bool
 ) -> list[dict]:
-    """Prose paragraphs and poetry stanzas, as far as the toggles and the source's own
-    markup allow. Turning a toggle off only ever merges: nothing is invented."""
+    """Build text blocks, merging rather than inventing paragraph or poetry breaks."""
     blocks: list[dict] = []
     prev: Piece | None = None
     for p in pieces:
@@ -265,7 +255,7 @@ def build_blocks(
 
 def build_document(lib: Library, req: Request, max_verses: int) -> Document:
     sections: list[Section] = []
-    primary: tuple[str, tuple[int, int, int, int], BookOutline] | None = None
+    primary: tuple[tuple[int, int, int, int], BookOutline] | None = None
     for tid in req.translations:
         try:
             t = lib.get(tid)
@@ -279,9 +269,7 @@ def build_document(lib: Library, req: Request, max_verses: int) -> Document:
         c1, v1, c2, v2 = resolve_range(t, ob, req)
         try:
             pieces = lib.pieces(tid, req.book, (c1, v1), (c2, v2))
-        except (
-            UnknownBook
-        ):  # cannot happen after the outline check; keeps the contract honest
+        except UnknownBook:
             raise SelectionError(
                 422, f"{t.name} does not contain {book_name(req.book)}"
             ) from None
@@ -300,8 +288,8 @@ def build_document(lib: Library, req: Request, max_verses: int) -> Document:
             )
         )
         if primary is None:
-            primary = (t.id, (c1, v1, c2, v2), ob)
+            primary = ((c1, v1, c2, v2), ob)
 
-    _, (c1, v1, c2, v2), ob = primary
+    (c1, v1, c2, v2), ob = primary
     title = req.title or reference(ob.name, c1, v1, c2, v2, lambda c: ob.verses[c - 1])
     return Document(title, req, sections, f"{req.book}_{c1}.{v1}-{c2}.{v2}")

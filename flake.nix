@@ -15,7 +15,6 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-
       packages = forAllSystems (pkgs: import ./nix { inherit pkgs; });
 
       apps = forAllSystems (pkgs: {
@@ -46,11 +45,10 @@
                 ]
               ))
               pkgs.typst
-              pkgs.minify # builds the minified UI (manuscript-discovery build-assets)
-              pkgs.tailwindcss_4 # compiles the UI stylesheet (ui/tailwind.css)
-              pkgs.nodejs # UI tests: cd tests/ui && npm ci
-              pkgs.poppler-utils # pdftotext / pdftoppm for inspecting output
-              # Development Tools
+              pkgs.minify
+              pkgs.tailwindcss_4
+              pkgs.nodejs
+              pkgs.poppler-utils
               pkgs.hongdown
               pkgs.js-beautify
               pkgs.nixfmt-tree
@@ -73,7 +71,6 @@
 
       nixosModules.default = import ./nix/module.nix;
 
-      # `nix flake check` builds the package, which runs the test suite.
       checks = forAllSystems (pkgs: {
         package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       });

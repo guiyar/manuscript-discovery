@@ -1,10 +1,4 @@
-"""Everything we know about a translation beyond its text, read from the files in its zip.
-
-eBible zips carry a Digital Bible Library ``<id>metadata.xml`` (name, language, script,
-copyright statement) and a ``*VernacularAdditional.xml`` with a one-line copyright. Their
-presence and exact schema are not guaranteed, so every field is optional, unknown elements are
-ignored, and a missing or unreadable file just leaves its fields empty.
-"""
+"""Read optional translation metadata and licence notices from eBible archives."""
 
 from __future__ import annotations
 
@@ -87,8 +81,11 @@ def _plain(markup: str) -> str:
 
 
 def _text(root: Element, path: str) -> str | None:
-    el = root.find(path)
-    return " ".join("".join(el.itertext()).split()) or None if el is not None else None
+    element = root.find(path)
+    if element is None:
+        return None
+    text = "".join(element.itertext())
+    return " ".join(text.split()) or None
 
 
 def _root(xml: bytes, what: str) -> Element | None:
@@ -117,13 +114,17 @@ def _member(zf: zipfile.ZipFile, suffix: str) -> bytes | None:
     return data
 
 
+def _read_xml(zf: zipfile.ZipFile, suffix: str, label: str) -> Element | None:
+    xml = _member(zf, suffix)
+    return _root(xml, label) if xml else None
+
+
 def read_metadata(
     zf: zipfile.ZipFile, fallback_language: str | None = None
 ) -> Metadata:
     values: dict[str, str | None] = {"language": fallback_language}
-    if (xml := _member(zf, "metadata.xml")) and (
-        root := _root(xml, "metadata.xml")
-    ) is not None:
+    root = _read_xml(zf, "metadata.xml", "metadata.xml")
+    if root is not None:
         statement = root.find("copyright/statement")
         values |= {
             "name": _text(root, "identification/name"),
@@ -140,8 +141,7 @@ def read_metadata(
             if statement is not None
             else None,
         }
-    if (xml := _member(zf, "additional.xml")) and (
-        root := _root(xml, "VernacularAdditional")
-    ) is not None:
-        values["notice"] = _text(root, "copyright")
+    additional = _read_xml(zf, "additional.xml", "VernacularAdditional")
+    if additional is not None:
+        values["notice"] = _text(additional, "copyright")
     return Metadata(**values)

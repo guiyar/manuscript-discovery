@@ -1,5 +1,4 @@
-// Guards the harness itself: the page's fetch must accept the page's own AbortSignal and honour it.
-// Node 24 rejects jsdom's AbortSignal outright, which silently broke every live-preview test.
+// Verify that fetch accepts and honours the page's AbortSignal.
 import assert from "node:assert/strict";
 import http from "node:http";
 import { test } from "node:test";

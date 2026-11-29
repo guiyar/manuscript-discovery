@@ -1,5 +1,4 @@
-"""Run Typst on a document. Scripture text travels as JSON data, never as Typst source,
-so no escaping is needed and the text cannot inject markup or file access."""
+"""Compile documents with a fixed Typst template and JSON data."""
 
 from __future__ import annotations
 
@@ -56,11 +55,7 @@ class Busy(Exception):
 
 
 class Gate:
-    """Limits concurrent work to a fixed number of slots and bounds the queue behind them.
-
-    A semaphore alone queues without limit, so a burst makes every request slow and the process holds
-    them all. Past `max_waiting` queued requests, new ones fail fast with Busy (HTTP 503), which a proxy
-    or browser can retry, while the occupied slots keep working at full speed."""
+    """Limit active work and reject excess queued requests with Busy."""
 
     def __init__(self, slots: int, max_waiting: int) -> None:
         self._sem = asyncio.Semaphore(slots)
@@ -81,7 +76,7 @@ class Gate:
 
 
 class Aborted(Exception):
-    """The client went away while waiting its turn, so no work was started."""
+    """A request was abandoned before or during compilation."""
 
 
 async def _drain(stream: asyncio.StreamReader | None) -> bytes:
@@ -154,8 +149,7 @@ async def finish(
                 raise Aborted()
     except BaseException:
         _kill(proc, process_group)
-        # Drain the killed process's pipes rather than leaving a paused pipe
-        # behind; waiting on a process with a full pipe can deadlock.
+        # Drain pipes while waiting; a full pipe can otherwise deadlock cleanup.
         await pending
         raise
 
@@ -170,19 +164,15 @@ async def _compile(
     abort: Callable[[], Awaitable[bool]] | None,
     source: str | None = None,
 ) -> T:
-    template = (
-        source
-        if source is not None
-        else (
+    template = source
+    if template is None:
+        template = (
             resources.files("manuscript_discovery")
             .joinpath("template/book.typ")
             .read_text("utf-8")
         )
-    )
     async with gate:
-        if (
-            abort is not None and await abort()
-        ):  # cheap, and sheds stale queued previews
+        if abort is not None and await abort():
             raise Aborted()
         with tempfile.TemporaryDirectory(prefix="md-") as td:
             work = Path(td)
@@ -217,15 +207,15 @@ async def _compile(
                 raise TypesetError(
                     f"Typst executable not found: {settings.typst_bin}"
                 ) from e
-            text = (await finish(proc, settings.timeout_s, abort, process_group=True))[
-                1
-            ].decode("utf-8", "replace")
+            _, stderr = await finish(
+                proc, settings.timeout_s, abort, process_group=True
+            )
+            text = stderr.decode("utf-8", "replace")
             if proc.returncode != 0:
                 log.error("typst failed (%s): %s", proc.returncode, text[:2000])
                 raise TypesetError("Typesetting failed")
-            if (
-                "unknown font family" in text
-            ):  # not fatal: the output uses a fallback font
+            # A missing font is non-fatal because Typst uses a fallback.
+            if "unknown font family" in text:
                 log.warning("typst: %s", text.strip().splitlines()[0])
             return collect(work)
 

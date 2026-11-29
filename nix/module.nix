@@ -11,12 +11,10 @@ let
   nginx = cfg.nginx;
 
   user = "manuscript-discovery";
-  # nginx and the app meet here. The directory is 0750 and the socket 0660, both owned by the service's
-  # user and group, and nginx joins that group (SupplementaryGroups below): nobody else can connect.
   socket = "/run/manuscript-discovery/app.sock";
 
-  # Directives every proxied location shares. X-Forwarded-For is *set* to the peer address, not appended
-  # to, so a client cannot seed it with an address of its choosing.
+  # Replace client-supplied forwarding headers. Apply the global limit to each
+  # location because nginx does not inherit limit_req when a child defines one.
   proxy = ''
     proxy_http_version 1.1;
     proxy_set_header Connection "";
@@ -31,12 +29,9 @@ let
     limit_except GET HEAD { deny all; }
   '';
 
-  # nginx hands the app exactly what it serves and answers 404 itself to everything else, so scanners
-  # and typos never reach it. These mirror the routes in app.py (tests/test_nginx_paths.py checks
-  # that they still do). The health endpoints (/healthz, /readyz, /api/health) are deliberately
-  # absent: they are for whoever runs the host, over the socket, not for the world. The patterns
-  # use `+`, not `{n}`, because an unquoted brace would end the location in nginx's syntax; the app
-  # still validates ids and keys strictly.
+  # Keep this allowlist in sync with app.py (tests/test_nginx_paths.py).
+  # Exclude health endpoints. Use + instead of unquoted {n} in nginx patterns;
+  # the app validates identifier lengths.
   appPaths = [
     "= /"
     "= /favicon.ico"
@@ -45,8 +40,6 @@ let
   ]
   ++ map (file: "= /${file}") nginx.staticFiles;
 
-  # A location that passes the request to the app, with the shared proxy settings and the general
-  # per-client rate limit.
   toApp = {
     proxyPass = "http://manuscript-discovery";
     recommendedProxySettings = false;
@@ -56,23 +49,16 @@ let
     '';
   };
 
-  # Everything the app stores lives under dataDir:
-  #   web-root/     the web unit's RootDirectory: an empty skeleton that systemd fills with mounts
-  #   ingest-root/  the ingestion unit's, likewise (only with sourceDir)
-  #   db/           the database, library.sqlite
-  # Each unit mounts only db/ (at /db inside its root), so neither can see the other's root or
-  # anything else in dataDir.
+  # Mount only dbDir from dataDir into each unit's filesystem root.
   webRoot = "${cfg.dataDir}/web-root";
   ingestRoot = "${cfg.dataDir}/ingest-root";
   dbDir = "${cfg.dataDir}/db";
-  dbMount = "/db"; # where both units see dbDir
+  dbMount = "/db";
   ingestUnit = "manuscript-discovery-ingest.service";
   hasSources = cfg.sourceDir != null;
   ingestUser = "manuscript-discovery-ingest";
   dbGroup = "manuscript-discovery-db";
 
-  # Separate identities prevent a compromised web process from accessing an
-  # ingestion process's /proc/<pid>/root, even during a restart.
   appEnvironment =
     lib.mapAttrs' (name: value: lib.nameValuePair "MANUSCRIPT_${lib.toUpper name}" value) cfg.settings
     // {
@@ -135,16 +121,16 @@ in
       type = lib.types.str;
       default = "/var/lib/manuscript-discovery";
       description = ''
-        Absolute path to the directory that holds everything the app stores. Use a dedicated
-        directory; tmpfiles manages it.
+        Absolute path to a dedicated directory for the database and service roots.
+        Its ownership and permissions are managed by tmpfiles.
       '';
     };
     sourceDir = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
-        Folder of eBible *_usfx.zip files. When set, it is ingested before every start; files
-        whose hash is unchanged are skipped, so only new or changed translations cost time.
+        Directory of eBible *_usfx.zip files, ingested before the web service starts.
+        Unchanged archives are skipped.
       '';
     };
     settings = lib.mkOption {
@@ -154,7 +140,7 @@ in
         max_waiting = "32";
         log_level = "warning";
       };
-      description = "Any other application setting, as MANUSCRIPT_<NAME> environment variables (see settings.py).";
+      description = "Application settings as MANUSCRIPT_<NAME> environment variables (see settings.py).";
     };
     host = lib.mkOption {
       type = lib.types.str;
@@ -173,11 +159,7 @@ in
     };
 
     nginx = {
-      enable = lib.mkEnableOption ''
-        a hardened nginx in front of the app. The app then listens on a Unix socket only (no TCP port,
-        and a unit with no network at all), and nginx terminates TLS, redirects HTTP, rate-limits the
-        expensive routes, restricts methods, hides the health endpoints and answers 404 to any path
-        the app does not serve'';
+      enable = lib.mkEnableOption "the nginx reverse proxy with TLS, rate limits and Unix socket access";
       domain = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -197,17 +179,17 @@ in
         preview = lib.mkOption {
           type = lib.types.strMatching "[0-9]+r/[sm]";
           default = "5r/s";
-          description = "Per-client rate for the live preview (bursts of 20 are allowed). The page asks at most about twice a second.";
+          description = "Per-client preview rate (burst of 20 requests).";
         };
         pdf = lib.mkOption {
           type = lib.types.strMatching "[0-9]+r/[sm]";
           default = "10r/m";
-          description = "Per-client rate for PDF downloads, the most expensive request (bursts of 5 are allowed). Plain-text requests do not count.";
+          description = "Per-client PDF rate (burst of 5 requests). Plain-text exports are excluded.";
         };
         other = lib.mkOption {
           type = lib.types.strMatching "[0-9]+r/[sm]";
           default = "30r/s";
-          description = "Per-client rate for everything else (bursts of 60 are allowed).";
+          description = "Per-client rate for other requests (burst of 60 requests).";
         };
       };
       staticFiles = lib.mkOption {
@@ -217,15 +199,14 @@ in
           "styles.css"
         ];
         description = ''
-          The files the UI is made of (src/manuscript_discovery/static), served at the site root.
-          nginx passes these paths to the app and answers 404 to every other path the app does not
-          serve. Add a file here when adding one to the UI.
+          UI assets to allow through nginx at the site root.
+          Include additional files from src/manuscript_discovery/static here.
         '';
       };
       readTimeout = lib.mkOption {
         type = lib.types.str;
         default = "45s";
-        description = "How long nginx waits for the app. Keep it above MANUSCRIPT_TIMEOUT_S (default 30 s), which is how long one render may take.";
+        description = "Upstream read timeout, allowing for queueing, document preparation and rendering.";
       };
     };
   };
@@ -248,8 +229,7 @@ in
           }
         ];
 
-        # os.cpu_count() is not the unit's CPUQuota. Keep the shared-server defaults
-        # conservative; explicit settings on the host take precedence.
+        # os.cpu_count() does not account for the unit's CPU quota.
         services.manuscript-discovery.settings = {
           max_concurrent = lib.mkDefault "1";
           max_waiting = lib.mkDefault "4";
@@ -262,6 +242,7 @@ in
         };
         users.groups.${user} = { };
         users.groups.${dbGroup} = { };
+        # Separate UIDs also prevent access to the other unit's /proc/<pid>/root.
         users.users.${ingestUser} = lib.mkIf hasSources {
           isSystemUser = true;
           group = dbGroup;
@@ -291,7 +272,7 @@ in
             sandbox
             // {
               ExecStart = "${exe} serve";
-              # Ingestion writes a potentially large database; only serving has this cap.
+              # Limit generated files without limiting the ingestion database.
               LimitFSIZE = "64M";
               Restart = "on-failure";
               RootDirectory = webRoot;
@@ -300,8 +281,7 @@ in
                 "${dbDir}:${dbMount}"
               ];
               SupplementaryGroups = [ dbGroup ];
-              # No StateDirectory, BindPaths or ReadWritePaths: SQLite cannot be
-              # changed even by code executing as the service user.
+
               RestrictAddressFamilies =
                 if nginx.enable then
                   [ "AF_UNIX" ]
@@ -328,7 +308,7 @@ in
               cfg.dataDir
               (toString cfg.sourceDir)
             ];
-            # Start through the web unit, not independently during serving.
+            # Start ingestion through the web unit to avoid concurrent database access.
             RefuseManualStart = true;
           };
           environment = appEnvironment;
@@ -370,8 +350,7 @@ in
         );
 
         systemd.tmpfiles.rules = [
-          # The directories systemd chroots into must belong to root; dataDir itself only needs to be
-          # reachable by root, which sets the mounts up. db/ is the one place the app's users write or read.
+          # Keep the filesystem roots and their parent outside the service users' control.
           "d ${cfg.dataDir} 0750 root root -"
           "d ${webRoot} 0755 root root -"
           "d ${dbDir} 0750 ${if hasSources then ingestUser else user} ${dbGroup} -"
@@ -381,22 +360,18 @@ in
         ];
       }
 
-      # With no domain the assertion above explains; do not also trip over a null host name here.
       (lib.mkIf (nginx.enable && nginx.domain != null) {
-        # Join the app's group for the socket. Done on nginx's unit (not by adding nginx to the group),
-        # because a unit's groups are applied when it restarts, and changing this restarts it.
+        # Set group membership on the unit so changes restart nginx.
         systemd.services.nginx.serviceConfig.SupplementaryGroups = [ user ];
 
         services.nginx = {
           enable = true;
-          # Defaults only (mkDefault): they are global nginx settings, so the host may override them.
           recommendedTlsSettings = lib.mkDefault true;
           recommendedGzipSettings = lib.mkDefault true;
           recommendedOptimisation = lib.mkDefault true;
 
           appendHttpConfig = ''
-            # Per-client limits. Previews and PDFs get their own because a render is far dearer than
-            # a lookup. Requests for plain text (?format=txt) map to an empty key, which is never counted.
+            # An empty limit_req key exempts plain-text exports from the PDF limit.
             limit_req_zone $binary_remote_addr zone=md_other:10m rate=${nginx.rateLimit.other};
             limit_req_zone $binary_remote_addr zone=md_preview:10m rate=${nginx.rateLimit.preview};
             map $arg_format $md_pdf_key {
@@ -421,8 +396,7 @@ in
             forceSSL = true;
             extraConfig = ''
               add_header Strict-Transport-Security "max-age=31536000" always;
-              # Match paths as sent: with the default, //api//translations would match the location for
-              # /api/translations and reach the app.
+              # Reject repeated slashes rather than normalising them into an allowed route.
               merge_slashes off;
               client_max_body_size 1k;
               client_header_timeout 10s;
@@ -453,8 +427,7 @@ in
                   limit_req zone=md_pdf_global burst=10 nodelay;
                 '';
               };
-              # Everything else, whatever the method: not found, without troubling the app. That
-              # includes the probes and diagnostics, which are for whoever runs the host.
+
               "/" = {
                 return = "404";
                 extraConfig = "limit_req zone=md_other burst=60 nodelay;";
@@ -462,7 +435,6 @@ in
             };
           };
         };
-
       })
     ]
   );

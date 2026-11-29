@@ -1,9 +1,4 @@
-"""Runs the browser-less UI tests (tests/ui, Node + jsdom) against real servers.
-
-They run twice: against the readable source, and against the minified build that is actually
-shipped, so a minifier that breaks the page is caught. Setup once: `cd tests/ui && npm ci`.
-Deselect with `-m "not ui"`.
-"""
+"""Run the jsdom suite against both source and minified UI assets."""
 
 import contextlib
 import os

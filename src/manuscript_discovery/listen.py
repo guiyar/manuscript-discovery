@@ -1,23 +1,15 @@
-"""Listening on a Unix socket, created with exactly the permissions we choose.
-
-uvicorn's own `uds` option chmods the socket to 0666 after binding, which leaves it world-writable
-whatever the umask. So the app binds the socket itself and hands the bound socket to uvicorn.
-"""
+"""Bind the Unix socket directly because Uvicorn's uds option sets mode 0666."""
 
 import os
 import socket
 import stat
 from pathlib import Path
 
-SOCKET_MODE = 0o660  # owner and group, nobody else
+SOCKET_MODE = 0o660
 
 
 def bind_unix_socket(path: Path, mode: int = SOCKET_MODE) -> socket.socket:
-    """Bind a stream socket at `path`, created with exactly `mode` (no moment when it is more open).
-
-    A stale socket file from a previous run is replaced. A live one (another process listening)
-    or anything that is not a socket is refused, never overwritten.
-    """
+    """Bind with restrictive permissions from creation; replace only stale sockets."""
     path = Path(path)
     if not path.parent.is_dir():
         raise FileNotFoundError(
@@ -25,7 +17,7 @@ def bind_unix_socket(path: Path, mode: int = SOCKET_MODE) -> socket.socket:
         )
     _remove_if_stale(path)
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    previous = os.umask(0o777 & ~mode)  # the file is born with `mode`
+    previous = os.umask(0o777 & ~mode)
     try:
         sock.bind(str(path))
     except BaseException:
@@ -49,7 +41,7 @@ def _remove_if_stale(path: Path) -> None:
     try:
         probe.connect(str(path))
     except (ConnectionRefusedError, FileNotFoundError):
-        path.unlink(missing_ok=True)  # nobody is listening: left over from a crash
+        path.unlink(missing_ok=True)
     else:
         raise OSError(f"another process is already listening on {path}")
     finally:

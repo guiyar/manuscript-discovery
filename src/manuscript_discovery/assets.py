@@ -1,9 +1,7 @@
-"""Build the web UI before it is served: compile the Tailwind stylesheet, then minify.
+"""Compile and minify UI assets.
 
-Deliberately standard-library only: the wheel build hook (hatch_build.py) loads this file
-directly, before the package's dependencies exist. The stylesheet is compiled by the standalone
-Tailwind CLI. The minifier is tdewolff/minify (the one Hugo uses): a single binary that handles
-HTML with inline CSS and JS, and standalone CSS/JS/SVG.
+Use only the standard library: the wheel hook imports this before dependencies
+are installed.
 """
 
 from __future__ import annotations
@@ -14,14 +12,13 @@ from pathlib import Path
 
 SUFFIXES = {".html", ".css", ".js", ".svg"}
 
-# Tailwind's input lives outside the package (it is not served); it lists index.html as a source.
 TAILWIND_SOURCE = Path(__file__).resolve().parents[2] / "ui" / "tailwind.css"
 
 
 def compile_css(
     output: Path, source: Path = TAILWIND_SOURCE, tailwind_bin: str = "tailwindcss"
 ) -> Path:
-    """Compile the Tailwind stylesheet (source) to output, normally static/styles.css."""
+    """Compile the Tailwind stylesheet."""
     exe = shutil.which(tailwind_bin)
     if exe is None:
         raise FileNotFoundError(
@@ -41,7 +38,7 @@ def compile_css(
 
 
 def build(static_dir: Path, minify_bin: str = "minify") -> list[Path]:
-    """Minify every asset in static_dir into static_dir/dist and return the files written."""
+    """Minify assets into static_dir/dist and return their paths."""
     exe = shutil.which(minify_bin)
     if exe is None:
         raise FileNotFoundError(
@@ -63,6 +60,6 @@ def build(static_dir: Path, minify_bin: str = "minify") -> list[Path]:
 
 
 def serving_root(static_dir: Path) -> Path:
-    """Where to serve from: the minified build if there is one, else the readable source."""
+    """Prefer built assets over source files."""
     dist = static_dir / "dist"
     return dist if (dist / "index.html").is_file() else static_dir
