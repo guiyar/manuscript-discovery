@@ -4,4 +4,5 @@ set -eu
 hongdown -c && \
     treefmt --fail-on-change --formatters nixfmt && \
     ruff check && \
-    ruff format --check
+    ruff format --check && \
+    html-beautify -f src/manuscript_discovery/static/index.html -r -s 2 -n

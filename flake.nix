@@ -52,6 +52,7 @@
               pkgs.poppler-utils # pdftotext / pdftoppm for inspecting output
               # Development Tools
               pkgs.hongdown
+              pkgs.js-beautify
               pkgs.nixfmt-tree
               pkgs.pyright
               pkgs.ruff
