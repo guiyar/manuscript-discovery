@@ -32,8 +32,13 @@ python3Packages.buildPythonApplication {
 
   # Use bundled Typst and fonts.
   makeWrapperArgs = [
-    "--prefix PATH : ${lib.makeBinPath [ typst ]}"
-    "--set-default MANUSCRIPT_FONT_DIR ${fonts}/share/fonts"
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ typst ])
+    "--set-default"
+    "MANUSCRIPT_FONT_DIR"
+    "${fonts}/share/fonts"
   ];
 
   nativeCheckInputs = [

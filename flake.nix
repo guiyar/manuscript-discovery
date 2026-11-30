@@ -1,7 +1,7 @@
 {
   description = "Manuscript Discovery: set any passage of eBible.org texts as a clean manuscript for study";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs =
     { self, nixpkgs }:

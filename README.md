@@ -53,13 +53,13 @@ metadata is ignored. These input limits do not bound total parser memory.
 ## Manuscript layout
 
 - Continuous prose by default. Paragraph breaks and poetry lines can be
-    preserved using the source's USFX markup; disabling either option merges
-    text rather than introducing new breaks.
+  preserved using the source's USFX markup; disabling either option merges
+  text rather than introducing new breaks.
 - Line numbers restart on each page. In parallel layouts only the first
-    translation is numbered.
+  translation is numbered.
 - Space for notes adds wide margins and 1.5-line or double spacing.
 - An optional colophon includes the translation name and licence and copyright
-    information.
+  information.
 
 A passage stays within one book. Switching translations preserves the selected
 passage and the URL records the selection. If a translation lacks part of the
