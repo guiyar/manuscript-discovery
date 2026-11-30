@@ -9,7 +9,7 @@ let
     paths = [
       pkgs.libertinus
       pkgs.noto-fonts
-      (pkgs.callPackage ./cjk-font.nix { })
+      pkgs.noto-fonts-cjk-serif
     ];
   };
 

@@ -295,8 +295,3 @@ The Nix font closure uses Libertinus Serif for Latin, Greek and Cyrillic,
 static Noto Serif CJK for Chinese, Japanese and Korean, and Noto fallback for
 other scripts. The CJK font is selected using language, script and region
 metadata.
-
-The static CJK font avoids a known PNG export issue with variable CJK fonts
-in Typst versions before 0.15. The startup diagnostic renders two characters
-per CJK family and compares the images; identical images indicate that the
-glyphs could not be drawn. The Nix package tests also check CJK rendering.
