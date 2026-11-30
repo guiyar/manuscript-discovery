@@ -151,43 +151,6 @@ def test_cancelling_at_any_moment_never_leaves_typst_running(tmp_path):
     )
 
 
-@pytest.mark.skipif(not os.path.isdir("/proc"), reason="needs /proc")
-def test_cancelling_the_startup_font_check_leaves_nothing_running(tmp_path):
-    """The self-test runs in the background and is cancelled at shutdown, possibly mid-run."""
-    from manuscript_discovery import diagnostics
-
-    marker = f"sleep {os.getpid()}.7"
-    script = tmp_path / "typst"
-    script.write_text(
-        f"#!/bin/sh\nexec {marker}\n"
-    )  # takes a long time whatever it is asked
-    script.chmod(script.stat().st_mode | stat.S_IEXEC)
-
-    async def scenario():
-        task = asyncio.create_task(diagnostics.run(Settings(typst_bin=str(script))))
-        await asyncio.sleep(0.4)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-
-    # Garbage left by earlier tests (an unclosed database, say) is collected whenever any test
-    # next calls gc.collect(). Settle it first, then judge only the warnings asyncio raises
-    # about an abandoned process, so this test fails for its own leaks and no one else's.
-    gc.collect()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        run(scenario())
-        gc.collect()  # an abandoned process transport would complain here
-    abandoned = [
-        str(w.message)
-        for w in caught
-        if "subprocess" in str(w.message) or "transport" in str(w.message)
-    ]
-    assert abandoned == []
-    time.sleep(0.3)
-    assert leaked_processes(marker) == []
-
-
 def test_configured_typst_jobs_are_passed_to_compiler(tmp_path):
     import json
     import sys

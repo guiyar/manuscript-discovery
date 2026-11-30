@@ -46,11 +46,6 @@ python3Packages.buildPythonApplication {
     python3Packages.httpx
     typst
   ];
-  # Require successful CJK rendering during tests.
-  preCheck = ''
-    export MANUSCRIPT_FONT_DIR=${fonts}/share/fonts
-    export MANUSCRIPT_EXPECT_CJK=1
-  '';
   pythonImportsCheck = [ "manuscript_discovery" ];
   postInstallCheck = ''
     for f in index.html styles.css; do

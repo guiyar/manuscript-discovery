@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, assets, diagnostics
+from . import __version__, assets
 from .document import Request, SelectionError, build_document
 from .library import Library, LibraryUnavailable, Translation, UnknownTranslation
 from .security import SecurityHeaders, content_security_policy
@@ -108,7 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     library = Library(settings.db_path)
     # Hold admission through document construction and response preparation.
-    # The compiler has a separate semaphore, also used by the font diagnostic.
+    # The compiler has a separate semaphore.
     document_gate = Gate(settings.max_concurrent, settings.max_waiting)
     compiler_gate = asyncio.Semaphore(settings.max_concurrent)
     # The cache is accessed only on the event loop; its capacity is in bytes.
@@ -163,9 +163,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     entry.task.cancel()
                 # Keep the admission slot until cleanup finishes, consuming any exception.
                 await asyncio.gather(entry.task, return_exceptions=True)
-
-    async def _run_self_test() -> None:
-        app.state.health = await diagnostics.run(settings, gate=compiler_gate)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -248,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        """Report the application version and font diagnostic."""
+        """Report the application version."""
         return {"version": __version__, **(app.state.health or {"status": "checking"})}
 
     @app.get("/api/translations")

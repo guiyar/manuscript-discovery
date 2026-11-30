@@ -226,7 +226,7 @@ reachable TCP listener.
 | ------------- | ---------------------------------------------------------------- |
 | `/healthz`    | Liveness                                                         |
 | `/readyz`     | Readiness (library contains translations and Typst is available) |
-| `/api/health` | Application and Typst versions, CJK preview diagnostic           |
+| `/api/health` | Application and Typst versions                                   |
 
 Logs go to stderr at `MANUSCRIPT_LOG_LEVEL`. Access logs contain query strings,
 including selected passages and custom titles. SIGTERM allows up to 15 seconds
