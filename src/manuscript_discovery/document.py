@@ -134,6 +134,9 @@ class Document:
                     "hyphenate": s.typography.hyphenate,
                     "justify": s.typography.justify,
                     "cjk": s.typography.cjk,
+                    "script": s.typography.script,
+                    "size_scale": s.typography.size_scale,
+                    "extra_leading": s.typography.extra_leading,
                     # Typst combines line numbers from both columns into one margin.
                     "numbered": r.line_numbers and i == 0,
                     "heading": s.translation.abbreviation if parallel else None,
@@ -246,7 +249,7 @@ def build_blocks(
             else:
                 blocks.append({"type": "prose", "text": p.text})
         prev = p
-    if ty.cjk:
+    if ty.cjk and ty.script != "Kore":
         for b in blocks:
             for item in b["lines"] if b["type"] == "poetry" else [b]:
                 item["text"] = _CJK_GAP.sub("", item["text"])

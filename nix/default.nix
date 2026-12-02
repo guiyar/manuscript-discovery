@@ -8,7 +8,10 @@ let
     name = "manuscript-discovery-fonts";
     paths = [
       pkgs.libertinus
+      pkgs.gentium
+      pkgs.amiri
       pkgs.noto-fonts
+      pkgs.noto-fonts-extra
       pkgs.noto-fonts-cjk-serif
     ];
   };

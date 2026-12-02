@@ -20,7 +20,8 @@
   header: context {
     // Running head on every page but the first.
     if counter(page).get().first() > 1 {
-      set text(font: primary.font, size: 0.85em, fill: luma(90))
+      set text(font: primary.font, lang: primary.lang, region: primary.region,
+        dir: if primary.dir == "rtl" { rtl } else { ltr }, size: 0.85em, fill: luma(90))
       align(center, d.title)
     }
   },
@@ -36,10 +37,10 @@
 #set par.line(numbering: none, number-clearance: 1em, numbering-scope: "page")
 
 // Lines of poetry: hanging indent so wrapped lines stay inside their level. No stanza gaps.
-#let poetry(lines) = {
+#let poetry(lines, line-leading) = {
   for l in lines {
     par(first-line-indent: 0pt, hanging-indent: 1.4em * (l.level + 1), justify: false,
-        leading: leading, spacing: leading)[#h(1.4em * l.level)#l.text]
+        leading: line-leading, spacing: line-leading)[#h(1.4em * l.level)#l.text]
   }
 }
 
@@ -64,15 +65,16 @@
     lang: t.lang,
     region: t.region,
     dir: if t.dir == "rtl" { rtl } else { ltr },
-    size: d.size * 1pt,
+    size: d.size * t.at("size_scale", default: 1.0) * 1pt,
     hyphenate: t.hyphenate,
     cjk-latin-spacing: auto,
   )
   set par.line(numbering: if t.numbered { line-number } else { none })
+  let line-leading = leading + (if t.cjk { cjk-extra } else { 0em }) + t.at("extra_leading", default: 0.0) * 1em
   set par(
     justify: t.justify,
-    leading: if t.cjk { leading + cjk-extra } else { leading },
-    spacing: if t.cjk { leading + cjk-extra } else { leading },
+    leading: line-leading,
+    spacing: line-leading,
     first-line-indent: if t.cjk { 2em } else { 1.2em },
   )
   if t.heading != none {
@@ -80,7 +82,7 @@
     align(center, block(below: 1em, text(0.85em, style: "italic", t.heading)))
   }
   for b in t.blocks {
-    if b.type == "prose" { par(b.text) } else { poetry(b.lines) }
+    if b.type == "prose" { par(b.text) } else { poetry(b.lines, line-leading) }
   }
   if t.colophon != none { colophon(t.colophon) }
 }
@@ -88,9 +90,10 @@
 // Title block.
 #{
   set align(center)
-  set text(font: primary.font)
+  set text(font: primary.font, lang: primary.lang, region: primary.region,
+    dir: if primary.dir == "rtl" { rtl } else { ltr })
   set par.line(numbering: none)
-  text(size: 1.9em, tracking: 0.04em, d.title)
+  text(size: 1.9em, tracking: if primary.dir == "rtl" { 0em } else { 0.04em }, d.title)
   v(0.5em)
   line(length: 2.5em, stroke: 0.5pt + rule-color)
   v(1.6em)

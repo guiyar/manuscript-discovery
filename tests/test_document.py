@@ -244,3 +244,12 @@ def test_each_text_is_cut_for_the_preview_by_its_own_density(lib):
     doc = build(lib, ("eng-kjv2006", "cmn2006"), c1=1, c2=2).truncated(40)
     en, zh = (s.blocks[0]["text"] for s in doc.sections)
     assert len(zh) <= 16 < len(en) <= 40  # full-width characters fill a page sooner
+
+
+
+def test_parallel_typography_profiles_are_serialized_independently(lib):
+    greek, latin = build(lib, ("grctr", "eng-kjv2006")).typst_data()["texts"]
+    assert greek["script"] == "Grek" and greek["font"][0] == "Gentium Plus"
+    assert latin["script"] == "Latn" and latin["font"][0] == "Libertinus Serif"
+    assert greek["extra_leading"] > latin["extra_leading"]
+    assert greek["size_scale"] == latin["size_scale"] == 1
