@@ -59,14 +59,14 @@
 }
 
 // One text rendered with its own language, font and typographic settings.
-// Typst infers dominant direction from lang and the shaping script from Unicode runs.
+// Typst infers direction from lang, shaping scripts from Unicode runs, and hyphenation
+// from paragraph justification and available language patterns.
 #let render-text(t) = {
   set text(
     font: t.font,
     lang: t.lang,
     region: t.region,
     size: d.size * t.at("size_scale", default: 1.0) * 1pt,
-    hyphenate: t.hyphenate,
   )
   set par.line(numbering: if t.numbered { line-number } else { none })
   let line-leading = leading + (if t.cjk { cjk-extra } else { 0em }) + t.at("extra_leading", default: 0.0) * 1em

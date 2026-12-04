@@ -250,6 +250,8 @@ def test_parallel_typography_profiles_are_serialized_independently(lib):
     greek, latin = build(lib, ("grctr", "eng-kjv2006")).typst_data()["texts"]
     assert greek["lang"] == "el" and greek["font"][0] == "Gentium"
     assert latin["lang"] == "en" and latin["font"][0] == "Libertinus Serif"
-    assert all("dir" not in t and "script" not in t for t in (greek, latin))
+    assert all(
+        not {"dir", "script", "hyphenate"}.intersection(t) for t in (greek, latin)
+    )
     assert greek["extra_leading"] > latin["extra_leading"]
     assert greek["size_scale"] == latin["size_scale"] == 1

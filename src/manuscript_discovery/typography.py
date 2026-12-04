@@ -147,7 +147,6 @@ class Typography:
     region: str | None
     font: tuple[str, ...]
     cjk: bool
-    hyphenate: bool
     justify: bool
     script: str | None = None  # Font/layout selection only; Typst infers shaping scripts.
     size_scale: float = 1.0
@@ -214,9 +213,6 @@ def typography_for(meta: Metadata) -> Typography:
         region=region,
         font=font,
         cjk=cjk,
-        hyphenate=bool(meta.language)
-        and len(lang) == 2
-        and script in {"Latn", "Grek", "Cyrl"},
         justify=script not in _UNSPACED,
         script=script,
         size_scale=scale,

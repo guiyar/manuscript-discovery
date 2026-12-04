@@ -297,7 +297,8 @@ Arabic-script texts, static Noto Serif CJK for Chinese, Japanese and Korean,
 and Noto families for Hebrew, Indic, Southeast Asian, Ethiopic, Armenian and
 Georgian scripts. Font selection is automatic from language, script and region
 metadata; an explicit script takes precedence for font selection. Typst infers
-text direction from the language and shaping script from Unicode character runs.
+text direction from the language, shaping scripts from Unicode character runs,
+and hyphenation from paragraph justification and available language patterns.
 Unknown scripts retain general font fallback. No host fonts are required in the
 packaged application. The base size control is shared, with small
 script-specific optical size and leading adjustments. Parallel output remains

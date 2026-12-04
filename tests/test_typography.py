@@ -17,7 +17,7 @@ def test_three_letter_codes_become_the_two_letter_codes_typst_hyphenates_by():
 def test_cjk_puts_the_cjk_font_first_and_picks_the_variant_from_the_data():
     sc = ty(language="cmn", country="CN", script="Han (Simplified variant)")
     tc = ty(language="cmn", country="TW")
-    assert (sc.lang, sc.cjk, sc.hyphenate, sc.joiner) == ("zh", True, False, "")
+    assert (sc.lang, sc.cjk, sc.joiner) == ("zh", True, "")
     assert sc.font[0] == "Noto Serif CJK SC" and tc.font[0] == "Noto Serif CJK TC"
     assert (
         ty(language="cmn", script="Han (Traditional variant)").font[0]
@@ -95,8 +95,6 @@ def test_spacing_and_unknown_script_policy():
     assert ty(language="heb").size_scale > 1
     assert ty(language="heb").extra_leading > 0
     assert not ty(language="tha").justify
-    assert not ty(language="hin").hyphenate
-    assert not ty(language=None).hyphenate
     assert ty(language="srp").script is None
     assert ty(language="eng", script="unrecognized").script is None
     assert ty(language="eng").size_scale == 1

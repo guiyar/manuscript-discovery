@@ -130,7 +130,6 @@ class Document:
                     "font": list(s.typography.font),
                     "lang": s.typography.lang,
                     "region": s.typography.region,
-                    "hyphenate": s.typography.hyphenate,
                     "justify": s.typography.justify,
                     "cjk": s.typography.cjk,
                     "size_scale": s.typography.size_scale,
