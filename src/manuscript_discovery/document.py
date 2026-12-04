@@ -130,11 +130,9 @@ class Document:
                     "font": list(s.typography.font),
                     "lang": s.typography.lang,
                     "region": s.typography.region,
-                    "dir": s.typography.dir,
                     "hyphenate": s.typography.hyphenate,
                     "justify": s.typography.justify,
                     "cjk": s.typography.cjk,
-                    "script": s.typography.script,
                     "size_scale": s.typography.size_scale,
                     "extra_leading": s.typography.extra_leading,
                     # Typst combines line numbers from both columns into one margin.

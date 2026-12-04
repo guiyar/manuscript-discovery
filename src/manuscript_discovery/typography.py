@@ -8,7 +8,7 @@ import pycountry
 
 from .metadata import Metadata
 
-_TYPST_LANG = {"cmn": "zh", "grc": "el", "arb": "ar", "pes": "fa"}
+_TYPST_LANG = {"cmn": "zh", "grc": "el", "arb": "ar", "pes": "fa", "hbo": "he"}
 _TRADITIONAL_REGIONS = {"tw", "hk", "mo"}
 _LATIN_SERIF = "Libertinus Serif"
 CJK_FONTS = (
@@ -94,7 +94,6 @@ _LANGUAGE_SCRIPTS = {
     "el": "Grek",
     "he": "Hebr",
     "yi": "Hebr",
-    "hbo": "Hebr",
     "gu": "Gujr",
     "or": "Orya",
     "ta": "Taml",
@@ -115,7 +114,6 @@ _LANGUAGE_SCRIPTS = {
     "dv": "Thaa",
 }
 _CJK_SCRIPTS = {"Hani", "Hans", "Hant", "Jpan", "Kore"}
-_RTL_SCRIPTS = {"Hebr", "Arab", "Syrc", "Thaa"}
 _COMPLEX_SCRIPTS = {
     "Deva",
     "Beng",
@@ -147,12 +145,11 @@ _METRICS = {
 class Typography:
     lang: str
     region: str | None
-    dir: str
     font: tuple[str, ...]
     cjk: bool
     hyphenate: bool
     justify: bool
-    script: str | None = None
+    script: str | None = None  # Font/layout selection only; Typst infers shaping scripts.
     size_scale: float = 1.0
     extra_leading: float = 0.0
 
@@ -207,18 +204,14 @@ def typography_for(meta: Metadata) -> Typography:
     if cjk:
         fonts = (_cjk_font(lang, region, script),)
     elif script == "Latn" and lang in _EXTENDED_LATIN:
-        fonts = ("Gentium Plus",)
+        fonts = ("Gentium",)
     else:
         fonts = _SCRIPT_FONTS.get(script or "", (_LATIN_SERIF, "Noto Serif"))
     font = tuple(dict.fromkeys((*fonts, _LATIN_SERIF)))
-    direction = (meta.direction or "").strip().lower()
-    if direction not in {"ltr", "rtl"}:
-        direction = "rtl" if script in _RTL_SCRIPTS else "ltr"
     scale, extra = _METRICS.get(script or "", (1.0, 0.0))
     return Typography(
         lang=lang,
         region=region,
-        dir=direction,
         font=font,
         cjk=cjk,
         hyphenate=bool(meta.language)

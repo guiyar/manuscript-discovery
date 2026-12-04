@@ -26,57 +26,62 @@ def test_cjk_puts_the_cjk_font_first_and_picks_the_variant_from_the_data():
     assert ty(language="jpn").font[0] == "Noto Serif CJK JP"
 
 
-def test_direction_and_region_come_from_metadata():
-    t = ty(language="arb", direction="RTL", country="EG")
-    assert (t.dir, t.region) == ("rtl", "eg") and ty(language="eng").dir == "ltr"
+def test_language_and_region_for_automatic_direction():
+    assert ty(language="arb", country="EG").lang == "ar"
+    assert ty(language="arb", country="EG").region == "eg"
+    assert ty(language="hbo").lang == "he"
+    assert ty(language="heb").lang == "he"
+    assert ty(language="pes").lang == "fa"
+    assert ty(language="urd").lang == "ur"
+    assert ty(language="eng").lang == "en"
 
 
-def test_script_profiles_and_direction():
+def test_script_font_profiles():
     cases = [
-        ("grc", "Grek", "Gentium Plus", "ltr"),
-        ("hbo", "Hebr", "Noto Serif Hebrew", "rtl"),
-        ("heb", "Hebr", "Noto Serif Hebrew", "rtl"),
-        ("arb", "Arab", "Amiri", "rtl"),
-        ("pes", "Arab", "Amiri", "rtl"),
-        ("urd", "Arab", "Amiri", "rtl"),
-        ("hin", "Deva", "Noto Serif Devanagari", "ltr"),
-        ("mar", "Deva", "Noto Serif Devanagari", "ltr"),
-        ("nep", "Deva", "Noto Serif Devanagari", "ltr"),
-        ("ben", "Beng", "Noto Serif Bengali", "ltr"),
-        ("tam", "Taml", "Noto Serif Tamil", "ltr"),
-        ("tel", "Telu", "Noto Serif Telugu", "ltr"),
-        ("mal", "Mlym", "Noto Serif Malayalam", "ltr"),
-        ("kan", "Knda", "Noto Serif Kannada", "ltr"),
-        ("tha", "Thai", "Noto Serif Thai", "ltr"),
-        ("lao", "Laoo", "Noto Serif Lao", "ltr"),
-        ("khm", "Khmr", "Noto Serif Khmer", "ltr"),
-        ("mya", "Mymr", "Noto Serif Myanmar", "ltr"),
-        ("amh", "Ethi", "Noto Serif Ethiopic", "ltr"),
-        ("tir", "Ethi", "Noto Serif Ethiopic", "ltr"),
-        ("hye", "Armn", "Noto Serif Armenian", "ltr"),
-        ("kat", "Geor", "Noto Serif Georgian", "ltr"),
-        ("vie", "Latn", "Gentium Plus", "ltr"),
-        ("yor", "Latn", "Gentium Plus", "ltr"),
-        ("rus", "Cyrl", "Libertinus Serif", "ltr"),
-        ("eng", "Latn", "Libertinus Serif", "ltr"),
-        ("fra", "Latn", "Libertinus Serif", "ltr"),
-        ("spa", "Latn", "Libertinus Serif", "ltr"),
-        ("por", "Latn", "Libertinus Serif", "ltr"),
-        ("deu", "Latn", "Libertinus Serif", "ltr"),
-        ("swa", "Latn", "Libertinus Serif", "ltr"),
-        ("ind", "Latn", "Libertinus Serif", "ltr"),
+        ("grc", "Grek", "Gentium"),
+        ("hbo", "Hebr", "Noto Serif Hebrew"),
+        ("heb", "Hebr", "Noto Serif Hebrew"),
+        ("arb", "Arab", "Amiri"),
+        ("pes", "Arab", "Amiri"),
+        ("urd", "Arab", "Amiri"),
+        ("hin", "Deva", "Noto Serif Devanagari"),
+        ("mar", "Deva", "Noto Serif Devanagari"),
+        ("nep", "Deva", "Noto Serif Devanagari"),
+        ("ben", "Beng", "Noto Serif Bengali"),
+        ("tam", "Taml", "Noto Serif Tamil"),
+        ("tel", "Telu", "Noto Serif Telugu"),
+        ("mal", "Mlym", "Noto Serif Malayalam"),
+        ("kan", "Knda", "Noto Serif Kannada"),
+        ("tha", "Thai", "Noto Serif Thai"),
+        ("lao", "Laoo", "Noto Serif Lao"),
+        ("khm", "Khmr", "Noto Serif Khmer"),
+        ("mya", "Mymr", "Noto Serif Myanmar"),
+        ("amh", "Ethi", "Noto Serif Ethiopic"),
+        ("tir", "Ethi", "Noto Serif Ethiopic"),
+        ("hye", "Armn", "Noto Serif Armenian"),
+        ("kat", "Geor", "Noto Serif Georgian"),
+        ("vie", "Latn", "Gentium"),
+        ("yor", "Latn", "Gentium"),
+        ("rus", "Cyrl", "Libertinus Serif"),
+        ("eng", "Latn", "Libertinus Serif"),
+        ("fra", "Latn", "Libertinus Serif"),
+        ("spa", "Latn", "Libertinus Serif"),
+        ("por", "Latn", "Libertinus Serif"),
+        ("deu", "Latn", "Libertinus Serif"),
+        ("swa", "Latn", "Libertinus Serif"),
+        ("ind", "Latn", "Libertinus Serif"),
     ]
-    for lang, script, font, direction in cases:
+    for lang, script, font in cases:
         t = ty(language=lang)
-        assert (t.script, t.font[0], t.dir) == (script, font, direction), lang
+        assert (t.script, t.font[0]) == (script, font), lang
 
 
-def test_explicit_script_and_direction_take_precedence():
+def test_explicit_script_takes_precedence_for_font_selection():
     assert ty(language="srp", script="Latin").script == "Latn"
     assert ty(language="srp", script="Cyrl").script == "Cyrl"
     assert ty(language="pan", script="Gurmukhi").font[0] == "Noto Serif Gurmukhi"
-    assert ty(language="pan", script="Arabic").dir == "rtl"
-    assert ty(language="heb", direction="LTR").dir == "ltr"
+    assert ty(language="pan", script="Arabic").font[0] == "Amiri"
+    assert ty(language="heb", direction="LTR") == ty(language="heb")
     assert (
         ty(language="cmn", script="Hans", country="TW").font[0] == "Noto Serif CJK SC"
     )

@@ -21,7 +21,7 @@
     // Running head on every page but the first.
     if counter(page).get().first() > 1 {
       set text(font: primary.font, lang: primary.lang, region: primary.region,
-        dir: if primary.dir == "rtl" { rtl } else { ltr }, size: 0.85em, fill: luma(90))
+        size: 0.85em, fill: luma(90))
       align(center, d.title)
     }
   },
@@ -59,15 +59,14 @@
 }
 
 // One text rendered with its own language, font and typographic settings.
+// Typst infers dominant direction from lang and the shaping script from Unicode runs.
 #let render-text(t) = {
   set text(
     font: t.font,
     lang: t.lang,
     region: t.region,
-    dir: if t.dir == "rtl" { rtl } else { ltr },
     size: d.size * t.at("size_scale", default: 1.0) * 1pt,
     hyphenate: t.hyphenate,
-    cjk-latin-spacing: auto,
   )
   set par.line(numbering: if t.numbered { line-number } else { none })
   let line-leading = leading + (if t.cjk { cjk-extra } else { 0em }) + t.at("extra_leading", default: 0.0) * 1em
@@ -90,10 +89,9 @@
 // Title block.
 #{
   set align(center)
-  set text(font: primary.font, lang: primary.lang, region: primary.region,
-    dir: if primary.dir == "rtl" { rtl } else { ltr })
+  set text(font: primary.font, lang: primary.lang, region: primary.region)
   set par.line(numbering: none)
-  text(size: 1.9em, tracking: if primary.dir == "rtl" { 0em } else { 0.04em }, d.title)
+  text(size: 1.9em, d.title)
   v(0.5em)
   line(length: 2.5em, stroke: 0.5pt + rule-color)
   v(1.6em)
