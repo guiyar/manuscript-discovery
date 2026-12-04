@@ -1,6 +1,9 @@
 import re
+from contextlib import closing
 
 import pytest
+
+from conftest import EN, dbl, make_zip, usfx
 
 from manuscript_discovery.document import (
     Request,
@@ -8,6 +11,8 @@ from manuscript_discovery.document import (
     build_document,
     reference,
 )
+from manuscript_discovery.ingest import ingest_paths
+from manuscript_discovery.library import Library
 
 
 def build(lib, translations=("eng-kjv2006",), book="EPH", c1=1, **kw):
@@ -255,3 +260,37 @@ def test_parallel_typography_profiles_are_serialized_independently(lib):
     )
     assert greek["extra_leading"] > latin["extra_leading"]
     assert greek["size_scale"] == latin["size_scale"] == 1
+
+
+
+def test_uyghur_overrides_apply_after_ingestion_and_per_parallel_column(tmp_path):
+    source = tmp_path / "sources"
+    source.mkdir()
+    for tid, direction, sample in (
+        ("uiglat", "LTR", "Uyghur tili"),
+        ("uigcyr", "LTR", "Уйғур тили"),
+        ("uigara", "RTL", "ئۇيغۇر تىلى"),
+    ):
+        make_zip(
+            source,
+            tid,
+            usfx("uig", {**EN, "1": sample}),
+            dbl(tid, tid, "uig", "Uyghur", "Latin", direction, "CN", "Test"),
+            None,
+        )
+    db = tmp_path / "library.sqlite"
+    assert ingest_paths([source], db)[:2] == (3, 0)
+    with closing(Library(db)) as library:
+        for left, right in (("uiglat", "uigara"), ("uigcyr", "uigara")):
+            doc = build(library, (left, right), v2=1)
+            first, second = doc.typst_data()["texts"]
+            assert first["lang"] == second["lang"] == "ug"
+            assert (first["dir"], second["dir"]) == ("ltr", "rtl")
+            assert first["font"][0] == "Libertinus Serif"
+            assert second["font"][0] == "Amiri"
+            assert first["blocks"][0]["text"] == (
+                "Uyghur tili" if left == "uiglat" else "Уйғур тили"
+            )
+            assert second["blocks"][0]["text"] == "ئۇيغۇر تىلى"
+            assert all("script" not in t and "hyphenate" not in t for t in (first, second))
+            assert library.get(left).meta.script == library.get(right).meta.script == "Latin"

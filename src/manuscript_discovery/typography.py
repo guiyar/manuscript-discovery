@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pycountry
 
 from .metadata import Metadata
+from .typography_overrides import TRANSLATION_OVERRIDES, TypographyOverride
 
 _TYPST_LANG = {"cmn": "zh", "grc": "el", "arb": "ar", "pes": "fa", "hbo": "he"}
 _TRADITIONAL_REGIONS = {"tw", "hk", "mo"}
@@ -151,6 +152,7 @@ class Typography:
     script: str | None = None  # Font/layout selection only; Typst infers shaping scripts.
     size_scale: float = 1.0
     extra_leading: float = 0.0
+    direction_override: str | None = None  # None delegates to Typst.
 
     @property
     def joiner(self) -> str:
@@ -195,10 +197,13 @@ def _cjk_font(lang: str, region: str | None, script: str | None) -> str:
     return tc if region in _TRADITIONAL_REGIONS else sc
 
 
-def typography_for(meta: Metadata) -> Typography:
+def typography_for(
+    meta: Metadata, *, translation_id: str | None = None
+) -> Typography:
+    override = TRANSLATION_OVERRIDES.get(translation_id or "", TypographyOverride())
     lang = _iso1(meta.language)
     region = meta.country.lower() if meta.country and len(meta.country) == 2 else None
-    script = _script_for(meta, lang)
+    script = override.script or _script_for(meta, lang)
     cjk = script in _CJK_SCRIPTS
     if cjk:
         fonts = (_cjk_font(lang, region, script),)
@@ -217,4 +222,5 @@ def typography_for(meta: Metadata) -> Typography:
         script=script,
         size_scale=scale,
         extra_leading=extra,
+        direction_override=override.direction,
     )

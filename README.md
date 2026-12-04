@@ -296,12 +296,28 @@ Gentium for Greek and selected extended Latin languages, Amiri for
 Arabic-script texts, static Noto Serif CJK for Chinese, Japanese and Korean,
 and Noto families for Hebrew, Indic, Southeast Asian, Ethiopic, Armenian and
 Georgian scripts. Font selection is automatic from language, script and region
-metadata; an explicit script takes precedence for font selection. Typst infers
-text direction from the language, shaping scripts from Unicode character runs,
-and hyphenation from paragraph justification and available language patterns.
+metadata; an explicit script takes precedence for font selection unless a known
+edition-specific correction applies. Typst normally infers text direction from
+the language, shaping scripts from Unicode character runs, and hyphenation from
+paragraph justification and available language patterns.
 Unknown scripts retain general font fallback. No host fonts are required in the
 packaged application. The base size control is shared, with small
 script-specific optical size and leading adjustments. Parallel output remains
 two independent columns. These
 profiles are intended for dozens of languages, but actual glyph coverage and
 shaping vary by edition.
+
+#### Edition-specific typography overrides
+
+Known eBible metadata errors and mixed-script language variants are recorded in
+`src/manuscript_discovery/typography_overrides.py`, keyed by the exact archive
+translation ID (the part before `_usfx.zip`). Each entry can override the ISO
+15924 script used for font selection and optionally the dominant text direction
+when Typst's language default is unsuitable.
+
+For example, `uiglat`, `uigcyr` and `uigara` all report Latin script in their
+metadata even though they use Latin, Cyrillic and Arabic respectively. They
+need different font profiles and directions despite sharing the same language
+code. The registry corrects these editions at document construction time; it
+does not change source metadata, require re-ingestion, or force Typst's shaping
+script. Add new entries only after inspecting the actual edition's text.

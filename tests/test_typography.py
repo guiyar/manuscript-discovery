@@ -98,3 +98,30 @@ def test_spacing_and_unknown_script_policy():
     assert ty(language="srp").script is None
     assert ty(language="eng", script="unrecognized").script is None
     assert ty(language="eng").size_scale == 1
+
+
+
+def test_uyghur_edition_overrides_correct_script_and_direction():
+    # All three eBible editions identify their script as Latin.
+    for tid, script, direction, font in (
+        ("uiglat", "Latn", "ltr", "Libertinus Serif"),
+        ("uigcyr", "Cyrl", "ltr", "Libertinus Serif"),
+        ("uigara", "Arab", "rtl", "Amiri"),
+    ):
+        meta = Metadata(language="uig", script="Latin", direction=direction.upper())
+        t = typography_for(meta, translation_id=tid)
+        assert (t.lang, t.script, t.direction_override, t.font[0]) == (
+            "ug",
+            script,
+            direction,
+            font,
+        )
+        assert meta.script == "Latin"
+
+
+def test_overrides_are_scoped_to_translation_id():
+    meta = Metadata(language="uig", script="Latin", direction="LTR")
+    assert typography_for(meta, translation_id="other-uyghur").script == "Latn"
+    assert typography_for(meta, translation_id="other-uyghur").direction_override is None
+    assert typography_for(Metadata(language="heb")).direction_override is None
+    assert typography_for(Metadata(language="eng")).direction_override is None

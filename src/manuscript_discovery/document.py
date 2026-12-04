@@ -130,6 +130,11 @@ class Document:
                     "font": list(s.typography.font),
                     "lang": s.typography.lang,
                     "region": s.typography.region,
+                    **(
+                        {"dir": s.typography.direction_override}
+                        if s.typography.direction_override is not None
+                        else {}
+                    ),
                     "justify": s.typography.justify,
                     "cjk": s.typography.cjk,
                     "size_scale": s.typography.size_scale,
@@ -279,7 +284,7 @@ def build_document(lib: Library, req: Request, max_verses: int) -> Document:
             raise SelectionError(
                 422, f"Selection too large (limit {max_verses} verses)"
             )
-        ty = typography_for(t.meta)
+        ty = typography_for(t.meta, translation_id=tid)
         sections.append(
             Section(
                 t,

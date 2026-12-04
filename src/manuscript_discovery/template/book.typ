@@ -6,6 +6,13 @@
 #let primary = d.texts.at(0)
 #let parallel = d.texts.len() > 1
 
+// Override the dominant direction only for editions whose script differs
+// from the language default. Shaping scripts remain automatic per Unicode run.
+#let text-direction(t) = {
+  let direction = t.at("dir", default: none)
+  if direction == "ltr" { ltr } else if direction == "rtl" { rtl } else { auto }
+}
+
 // "Study" layout: wide margins and open line spacing (chosen in Python) leave room for notes.
 #let side = if not d.notes { 2.6cm } else if parallel { 2.8cm } else { 4.2cm }
 #let leading = d.leading * 1em
@@ -21,7 +28,7 @@
     // Running head on every page but the first.
     if counter(page).get().first() > 1 {
       set text(font: primary.font, lang: primary.lang, region: primary.region,
-        size: 0.85em, fill: luma(90))
+        dir: text-direction(primary), size: 0.85em, fill: luma(90))
       align(center, d.title)
     }
   },
@@ -59,13 +66,14 @@
 }
 
 // One text rendered with its own language, font and typographic settings.
-// Typst infers direction from lang, shaping scripts from Unicode runs, and hyphenation
+// Typst normally infers direction from lang, shaping scripts from Unicode runs, and hyphenation
 // from paragraph justification and available language patterns.
 #let render-text(t) = {
   set text(
     font: t.font,
     lang: t.lang,
     region: t.region,
+    dir: text-direction(t),
     size: d.size * t.at("size_scale", default: 1.0) * 1pt,
   )
   set par.line(numbering: if t.numbered { line-number } else { none })
@@ -89,7 +97,8 @@
 // Title block.
 #{
   set align(center)
-  set text(font: primary.font, lang: primary.lang, region: primary.region)
+  set text(font: primary.font, lang: primary.lang, region: primary.region,
+    dir: text-direction(primary))
   set par.line(numbering: none)
   text(size: 1.9em, d.title)
   v(0.5em)
