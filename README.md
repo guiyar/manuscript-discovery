@@ -298,7 +298,8 @@ and Noto families for Hebrew, Indic, Southeast Asian, Ethiopic, Armenian and
 Georgian scripts. Font selection is automatic from language, script and region
 metadata; explicit script and direction take precedence over language defaults.
 Unknown scripts retain general font fallback. No host fonts are required in the
-packaged application. The base size control is shared, with small script-specific
-optical size and leading adjustments. Typst determines shaping scripts per run.
-Parallel output remains two independent columns. These profiles are intended
-for dozens of languages, but actual glyph coverage and shaping vary by edition.
+packaged application. The base size control is shared, with small
+script-specific optical size and leading adjustments. Typst determines shaping
+scripts per run. Parallel output remains two independent columns. These
+profiles are intended for dozens of languages, but actual glyph coverage and
+shaping vary by edition.

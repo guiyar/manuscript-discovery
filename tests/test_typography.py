@@ -31,7 +31,6 @@ def test_direction_and_region_come_from_metadata():
     assert (t.dir, t.region) == ("rtl", "eg") and ty(language="eng").dir == "ltr"
 
 
-
 def test_script_profiles_and_direction():
     cases = [
         ("grc", "Grek", "Gentium Plus", "ltr"),
@@ -78,8 +77,12 @@ def test_explicit_script_and_direction_take_precedence():
     assert ty(language="pan", script="Gurmukhi").font[0] == "Noto Serif Gurmukhi"
     assert ty(language="pan", script="Arabic").dir == "rtl"
     assert ty(language="heb", direction="LTR").dir == "ltr"
-    assert ty(language="cmn", script="Hans", country="TW").font[0] == "Noto Serif CJK SC"
-    assert ty(language="cmn", script="Hant", country="CN").font[0] == "Noto Serif CJK TC"
+    assert (
+        ty(language="cmn", script="Hans", country="TW").font[0] == "Noto Serif CJK SC"
+    )
+    assert (
+        ty(language="cmn", script="Hant", country="CN").font[0] == "Noto Serif CJK TC"
+    )
     assert ty(language="kor").joiner == " "
 
 

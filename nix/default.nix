@@ -7,11 +7,11 @@ let
   fonts = pkgs.symlinkJoin {
     name = "manuscript-discovery-fonts";
     paths = [
-      pkgs.libertinus
-      pkgs.gentium
       pkgs.amiri
+      pkgs.ezra-sil
+      pkgs.gentium
+      pkgs.libertinus
       pkgs.noto-fonts
-      pkgs.noto-fonts-extra
       pkgs.noto-fonts-cjk-serif
     ];
   };
